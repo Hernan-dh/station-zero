@@ -207,9 +207,9 @@ func _sync_intel(next_wave: int) -> void:
 
 func _preview_text(preview: Dictionary) -> String:
 	var elite := "E" if bool(preview.get("elite", false)) else ""
-	return "W%02d %dB+%dM%s" % [
+	return "W%02d %dB+%dM+%dS%s" % [
 		int(preview.get("wave", 0)), int(preview.get("brutes", 0)),
-		int(preview.get("mantises", 0)), elite]
+		int(preview.get("mantises", 0)), int(preview.get("sentinels", 0)), elite]
 
 func _on_wave_completed(_wave: int, reward: int) -> void:
 	_show_notice("WAVE CLEARED • +%d MATERIALS" % reward, false)

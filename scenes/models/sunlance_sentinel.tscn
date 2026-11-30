@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://resources/models/sunlance_sentinel/sunlance_sentinel.glb" id="1"]
+
+[node name="SunlanceSentinelModel" type="Node3D"]
+
+[node name="Geometry" parent="." instance=ExtResource("1")]
+rotation = Vector3(0, 3.1415927, 0)

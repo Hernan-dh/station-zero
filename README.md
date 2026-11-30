@@ -80,8 +80,9 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   construction panel and resource indicators.
 - `scripts/components/battlefield_director.gd` — wave-based survival loop. A
   preparation phase counts down between waves, then a progressively stronger
-  composition of Mire Brutes and Storm Mantises spawns at dynamic points around
-  the perimeter. Active enemies are tracked independently of their spawn
+  composition of Mire Brutes, Storm Mantises and Sunlance Sentinels spawns at
+  dynamic points around the perimeter. Sentinels join later waves as the heavy
+  flying beam unit. Active enemies are tracked independently of their spawn
   markers; fallback lanes are discovered through the `enemy_approaches` group,
   not by scene node names. Clearing the wave pays construction materials and
   starts the next preparation phase. Losing the Habitat ends the run and the HUD
@@ -108,17 +109,19 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 - `scripts/components/combat_unit.gd` — the reusable unit base for ground and
   flying actors of any faction. It owns health and death, faction groups, target
   acquisition, basic attack execution, ability cooldowns, status effects and the
-  shared animation state machine. `mire_brute.gd`, `storm_mantis.gd` and the
-  Portal Gate's `reinforcement.gd` all extend it, so allied and enemy units share
-  the same gameplay contract. Units join `combat_units`, `units`, their
-  `faction_*` group and the legacy `enemies` or `allies` group used by the HUD,
-  defenses and waves. Enemies auto-engage hostile units they encounter while
+  shared animation state machine. `mire_brute.gd`, `storm_mantis.gd`,
+  `sunlance_sentinel.gd` and the Portal Gate's `reinforcement.gd` all extend it,
+  so allied and enemy units share the same gameplay contract. Units join
+  `combat_units`, `units`, their `faction_*` group and the legacy `enemies` or
+  `allies` group used by the HUD, defenses and waves. Enemies auto-engage hostile units they encounter while
   advancing, then resume their route to the Habitat when the fight is over. The
   Mire Brute adds a heavy melee slam and a toxic vapor ability that pulses area
   damage against nearby hostile units while its vapor is emitting. The Storm
   Mantis adds a ranged electrical strike and a chain lightning ability that jumps
-  through nearby hostile units and structures. Attack cooldowns, range, faction
-  checks and line of sight live in the shared base.
+  through nearby hostile units and structures. The Sunlance Sentinel is a heavy
+  hovering beam unit whose Solar Judgement ability calls down a damaging column
+  of light on a cluster of hostiles. Attack cooldowns, range, faction checks and
+  line of sight live in the shared base.
 - `scripts/components/enemy_navigator.gd` — reusable ground and flight locomotion
   for units that use the battlefield grid. Actors keep their own speed; the
   navigator handles path following, terrain height, flight clearance, turning and
@@ -254,12 +257,15 @@ resources, keeping the text scenes small. Run `merge_baked_models.gd` for
 hand-authored equipment models and `dedupe_scene_resources.gd` to collapse
 identical mesh and material subresources in place.
 
-The Mire Brute and Storm Mantis are built separately with Blender:
+The Mire Brute, Storm Mantis and Sunlance Sentinel are built separately with
+Blender:
 
 ```sh
 blender -b --python scripts/tools/build_mire_brute.py
 blender -b --python scripts/tools/build_storm_mantis.py
+blender -b --python scripts/tools/build_sunlance_sentinel.py
 ```
 
-See `resources/models/mire_brute/README.md` and
-`resources/models/storm_mantis/README.md` for details.
+See `resources/models/mire_brute/README.md`,
+`resources/models/storm_mantis/README.md` and
+`resources/models/sunlance_sentinel/README.md` for details.

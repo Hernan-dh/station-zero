@@ -16,7 +16,12 @@ signal notice(message: String, is_error: bool)
 
 const MireBruteScene = preload("res://scenes/mire_brute.tscn")
 const StormMantisScene = preload("res://scenes/storm_mantis.tscn")
+const SunlanceSentinelScene = preload("res://scenes/sunlance_sentinel.tscn")
 const Layout = preload("res://scripts/world_layout.gd")
+
+const KIND_BRUTE := &"brute"
+const KIND_MANTIS := &"mantis"
+const KIND_SENTINEL := &"sentinel"
 
 const DIRECTOR_GROUP := &"wave_director"
 const ENEMY_GROUP := &"enemies"
@@ -37,6 +42,10 @@ const PHASE_GAME_OVER := &"game_over"
 @export_range(0.0, 1.0) var mantis_chance_start := 0.15
 @export_range(0.0, 1.0) var mantis_chance_per_wave := 0.05
 @export_range(0.0, 1.0) var mantis_chance_max := 0.6
+@export_range(0.0, 1.0) var sentinel_chance_start := 0.08
+@export_range(0.0, 1.0) var sentinel_chance_per_wave := 0.04
+@export_range(0.0, 1.0) var sentinel_chance_max := 0.32
+@export_range(1, 20) var sentinel_wave_start := 4
 @export var reward_base := 60
 @export var reward_per_wave := 30
 @export_range(0.0, 0.5) var health_growth := 0.14
@@ -47,6 +56,7 @@ const PHASE_GAME_OVER := &"game_over"
 @export_range(1.0, 4.0) var elite_damage_multiplier := 1.35
 @export var mire_brute_speed := Vector2(2.1, 3.3)
 @export var storm_mantis_speed := Vector2(3.2, 4.8)
+@export var sunlance_sentinel_speed := Vector2(2.5, 3.6)
 
 var _wave := 0
 var _phase: StringName = PHASE_PREPARATION
@@ -169,14 +179,19 @@ func _spawn_wave(wave: int, count: int) -> void:
 	var health_multiplier := _health_multiplier(wave)
 	var damage_multiplier := _damage_multiplier(wave)
 	var speed_multiplier := _speed_multiplier(wave)
-	var mantis_count := _mantis_count(wave, count)
+	var sentinel_count := _sentinel_count(wave, count)
+	var mantis_count := _mantis_count(wave, count - sentinel_count)
 	var start_angle := _rng.randf_range(0.0, TAU)
 	var spread := (TAU / float(count)) * 0.24
 	for index in count:
 		var angle := start_angle + TAU * float(index) / float(maxi(count, 1))
 		angle += _rng.randf_range(-spread, spread)
-		var mantis := index < mantis_count
-		_spawn_enemy(angle, wave, mantis, health_multiplier, damage_multiplier, speed_multiplier)
+		var kind := KIND_BRUTE
+		if index < sentinel_count:
+			kind = KIND_SENTINEL
+		elif index < sentinel_count + mantis_count:
+			kind = KIND_MANTIS
+		_spawn_enemy(angle, wave, kind, health_multiplier, damage_multiplier, speed_multiplier)
 
 func wave_enemy_count(wave: int) -> int:
 	var grown := base_wave_size + int(round(float(maxi(wave, 1) - 1) * wave_size_growth))
@@ -192,12 +207,14 @@ func reward_for_wave(wave: int) -> int:
 ## an upcoming wave without spawning anything.
 func get_wave_preview(wave: int) -> Dictionary:
 	var count := wave_enemy_count(wave)
-	var mantises := _mantis_count(wave, count)
+	var sentinels := _sentinel_count(wave, count)
+	var mantises := _mantis_count(wave, count - sentinels)
 	return {
 		"wave": wave,
 		"count": count,
 		"mantises": mantises,
-		"brutes": maxi(0, count - mantises),
+		"sentinels": sentinels,
+		"brutes": maxi(0, count - sentinels - mantises),
 		"elite": _is_elite_wave(wave),
 		"health_multiplier": _health_multiplier(wave),
 		"damage_multiplier": _damage_multiplier(wave),
@@ -214,9 +231,16 @@ func _is_elite_wave(wave: int) -> bool:
 	return elite_interval > 0 and wave % elite_interval == 0
 
 func _mantis_count(wave: int, count: int) -> int:
-	if wave < 2:
+	if wave < 2 or count <= 0:
 		return 0
 	var chance := clampf(mantis_chance_start + float(wave - 2) * mantis_chance_per_wave, 0.0, mantis_chance_max)
+	return clampi(int(round(float(count) * chance)), 1, count)
+
+func _sentinel_count(wave: int, count: int) -> int:
+	if wave < sentinel_wave_start or count <= 0:
+		return 0
+	var chance := clampf(sentinel_chance_start + float(wave - sentinel_wave_start) * sentinel_chance_per_wave,
+		0.0, sentinel_chance_max)
 	return clampi(int(round(float(count) * chance)), 1, count)
 
 func _health_multiplier(wave: int) -> float:
@@ -234,18 +258,27 @@ func _damage_multiplier(wave: int) -> float:
 func _speed_multiplier(wave: int) -> float:
 	return minf(1.4, 1.0 + float(maxi(wave, 1) - 1) * speed_growth)
 
-func _spawn_enemy(angle: float, wave: int, mantis: bool,
+func _spawn_enemy(angle: float, wave: int, kind: StringName,
 		health_multiplier: float, damage_multiplier: float, speed_multiplier: float) -> void:
-	var scene := StormMantisScene if mantis else MireBruteScene
+	var scene := MireBruteScene
+	var kind_name := "MireBrute"
+	var speed_range := mire_brute_speed
+	match kind:
+		KIND_SENTINEL:
+			scene = SunlanceSentinelScene
+			kind_name = "SunlanceSentinel"
+			speed_range = sunlance_sentinel_speed
+		KIND_MANTIS:
+			scene = StormMantisScene
+			kind_name = "StormMantis"
+			speed_range = storm_mantis_speed
 	var enemy := scene.instantiate() as Node3D
 	_counter += 1
-	var kind := "StormMantis" if mantis else "MireBrute"
-	enemy.name = "%sWave%02dUnit%03d" % [kind, wave, _counter]
+	enemy.name = "%sWave%02dUnit%03d" % [kind_name, wave, _counter]
 
 	var base_health := float(enemy.get("max_health"))
 	enemy.set("max_health", base_health * health_multiplier)
 	enemy.set("health", base_health * health_multiplier)
-	var speed_range := storm_mantis_speed if mantis else mire_brute_speed
 	enemy.set("travel_speed", _rng.randf_range(speed_range.x, speed_range.y) * speed_multiplier)
 	enemy.set("attack_damage", float(enemy.get("attack_damage")) * damage_multiplier)
 
