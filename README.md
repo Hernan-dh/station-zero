@@ -28,7 +28,10 @@ The main scene is `res://scenes/outpost.tscn`.
 | Use a selected object's panel | Click buttons, sliders and toggles |
 | Choose a construction blueprint | Click it in the CONSTRUCTION panel |
 | Place a structure | Click open terrain after choosing a blueprint |
-| Cancel construction | Right click or `Esc` |
+| Rotate the placement preview | `Q` / `E` or the rotation buttons |
+| Toggle demolition | `X` or DEMOLISH STRUCTURE in the CONSTRUCTION panel |
+| Demolish a constructed structure | Click it while demolition mode is active |
+| Cancel construction / demolition | Right click or `Esc` |
 | Restart after defeat | Click RESTART SURVIVAL on the defeat screen |
 
 These bindings live in the project input map (`camera_reset`, `camera_auto_orbit`,
@@ -61,12 +64,15 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   lower-priority loads when demand outruns generation. The HUD shows materials,
   stored energy, grid output and draw. Starting materials are deliberately
   generous enough to establish an initial defensive perimeter.
-- `scripts/build_manager.gd` — runtime construction. Blueprints carry material
-  costs and power draw or generation; placement validates the terrain, spends
-  materials, adds a collision body for navigation and selection, and refreshes
-  the shared navigation grid. `scripts/ui/build_menu.gd` and
-  `scripts/ui/economy_hud.gd` provide the construction panel and resource
-  indicators.
+- `scripts/build_manager.gd` — runtime construction. Every non-core building has
+  a blueprint with material costs and power draw or generation. Placing a
+  structure validates its oriented footprint against terrain height, slope and
+  surrounding obstacles, then spends materials, adds a collision body for
+  navigation and selection, and refreshes the shared navigation grid. `Q` / `E`
+  rotate the translucent model preview in 15-degree steps; demolition mode
+  removes a constructed structure for a partial material refund.
+  `scripts/ui/build_menu.gd` and `scripts/ui/economy_hud.gd` provide the
+  construction panel and resource indicators.
 - `scripts/components/battlefield_director.gd` — wave-based survival loop. A
   preparation phase counts down between waves, then a progressively stronger
   composition of Mire Brutes and Storm Mantises spawns at dynamic points around

@@ -70,6 +70,7 @@ func _ready() -> void:
 		ui.add_child(build_menu)
 		build_menu.bind(economy, build_manager)
 		build_manager.structure_built.connect(_on_structure_built)
+		build_manager.structure_demolished.connect(_on_bound_destroyed)
 		build_manager.notice.connect(_on_build_notice)
 	var director := _find_wave_director()
 	if director != null:
