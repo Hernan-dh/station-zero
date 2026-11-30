@@ -18,6 +18,8 @@ ring_segments = 6
 [node name="ShieldGenerator" type="Node3D" groups=["shield_generators"]]
 script = ExtResource("1")
 metadata/display_name = "Shield Generator"
+energy_use = 6.0
+power_priority = 90.0
 
 [node name="Model" parent="." instance=ExtResource("2")]
 

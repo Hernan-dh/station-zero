@@ -6,5 +6,7 @@
 [node name="CommunicationsArray" type="Node3D"]
 script = ExtResource("1")
 metadata/display_name = "Communications Array"
+energy_use = 2.0
+power_priority = 20.0
 
 [node name="Model" parent="." instance=ExtResource("2")]

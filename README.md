@@ -26,6 +26,9 @@ The main scene is `res://scenes/outpost.tscn`.
 | Reset the view | `R` |
 | Toggle auto-orbit | `O` |
 | Use a selected object's panel | Click buttons, sliders and toggles |
+| Choose a construction blueprint | Click it in the CONSTRUCTION panel |
+| Place a structure | Click open terrain after choosing a blueprint |
+| Cancel construction | Right click or `Esc` |
 
 These bindings live in the project input map (`camera_reset`, `camera_auto_orbit`,
 `camera_zoom_in`, `camera_zoom_out`, `select`, `camera_pan`).
@@ -52,6 +55,17 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   object transforms; lanes are spawn positions around the perimeter, not roads.
 - `scripts/terrain_style.gd` — terrain seeds, clearing/obstacle tuning, terrain
   colours, material settings and decoration counts used by the generators.
+- `scripts/economy.gd` — construction materials and the outpost power grid.
+  Solar arrays generate energy, powered equipment draws it, and a buffer sheds
+  lower-priority loads when demand outruns generation. The HUD shows materials,
+  stored energy, grid output and draw. Starting materials are deliberately
+  generous enough to establish an initial defensive perimeter.
+- `scripts/build_manager.gd` — runtime construction. Blueprints carry material
+  costs and power draw or generation; placement validates the terrain, spends
+  materials, adds a collision body for navigation and selection, and refreshes
+  the shared navigation grid. `scripts/ui/build_menu.gd` and
+  `scripts/ui/economy_hud.gd` provide the construction panel and resource
+  indicators.
 - `scripts/components/battlefield_director.gd` — sends enemy waves in from
   spawn markers around the perimeter, so arrivals can come from any direction.
 - `scripts/components/battlefield_navigation.gd` — runtime navigation grid over

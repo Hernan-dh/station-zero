@@ -6,5 +6,7 @@
 [node name="ArcLauncher" type="Node3D" groups=["defense_turrets"]]
 script = ExtResource("1")
 metadata/display_name = "Defense Turret — Arc Launcher"
+energy_use = 4.0
+power_priority = 80.0
 
 [node name="Model" parent="." instance=ExtResource("2")]

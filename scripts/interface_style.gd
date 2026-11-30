@@ -79,6 +79,17 @@ static func label(parent: Control, text: String, size: int, color: Color, pos: V
 static func panel_separation(panel: Control) -> void:
 	panel.add_theme_constant_override("separation", BUTTON_SEPARATION)
 
+static func panel_style(border_color: Color, background := PANEL_BG) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border_color
+	style.set_border_width_all(SELECTION_BORDER_WIDTH)
+	style.content_margin_left = PANEL_PADDING
+	style.content_margin_right = PANEL_PADDING
+	style.content_margin_top = SELECTION_CONTENT_MARGIN
+	style.content_margin_bottom = SELECTION_CONTENT_MARGIN
+	return style
+
 static func status(parent: Control, color: Color) -> Label:
 	return label(parent, "", FONT_BODY, color, Vector2.ZERO)
 

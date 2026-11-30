@@ -29,14 +29,26 @@ func _ready() -> void:
 
 func set_enabled(value: bool) -> void:
 	enabled = value
-	if not enabled:
+	if not is_grid_operational():
 		charge = 0.0
 		discharge = 0.0
 	_sync_visuals()
 	_publish_state()
 
+func is_power_requested() -> bool:
+	return enabled
+
+func is_grid_operational() -> bool:
+	return enabled and grid_powered
+
+func _on_grid_power_changed(_available: bool) -> void:
+	if not is_grid_operational():
+		discharge = 0.0
+	_sync_visuals()
+	_publish_state()
+
 func fire_beam() -> void:
-	if not enabled or charge < 1.0 or discharge > 0.0: return
+	if not is_grid_operational() or charge < 1.0 or discharge > 0.0: return
 	charge = 0.0
 	discharge = DISCHARGE_SECONDS
 	_sync_visuals()
@@ -45,19 +57,21 @@ func fire_beam() -> void:
 
 func status_text() -> String:
 	if not enabled: return "ARRAY OFFLINE"
+	if not grid_powered: return "NO GRID POWER • ARRAY OFFLINE"
 	if discharge > 0.0: return "ORBITAL BEAM DISCHARGING"
 	if charge < 1.0: return "ACCUMULATING SOLAR FLUX"
 	return "SOLAR CORE STABLE • BEAM READY"
 
 func _process(delta: float) -> void:
 	_time += delta
-	$Model/UpperHalo.rotation.y += delta * ComponentStyle.SUNFALL_HALO_SPIN * (1.0 if enabled else 0.0)
-	$Model/LowerHalo.rotation.y -= delta * ComponentStyle.SUNFALL_LOWER_HALO_SPIN * (1.0 if enabled else 0.0)
+	var operational := is_grid_operational()
+	$Model/UpperHalo.rotation.y += delta * ComponentStyle.SUNFALL_HALO_SPIN * (1.0 if operational else 0.0)
+	$Model/LowerHalo.rotation.y -= delta * ComponentStyle.SUNFALL_LOWER_HALO_SPIN * (1.0 if operational else 0.0)
 	$Model/SolarCore.rotation.y += delta * ComponentStyle.SUNFALL_CORE_SPIN
 	$Model/SolarCore.position.y = _core_rest_y + sin(_time * ComponentStyle.SUNFALL_CORE_BOB_SPEED) * ComponentStyle.SUNFALL_CORE_BOB_AMPLITUDE
 	if discharge > 0.0:
 		discharge = maxf(0.0, discharge - delta)
-	elif enabled:
+	elif operational:
 		charge = move_toward(charge, 1.0, delta / maxf(.1, recharge_seconds))
 	_sync_visuals()
 	_publish_state()
@@ -69,12 +83,13 @@ func _publish_state(force := false) -> void:
 		state_changed.emit()
 
 func _sync_visuals() -> void:
-	var power := (.2 + charge * .8) if enabled else .0
+	var operational := is_grid_operational()
+	var power := (.2 + charge * .8) if operational else .0
 	if discharge > 0.0: power = 1.0
 	if _energy != null:
 		_energy.albedo_color = ComponentStyle.SUNFALL_ENERGY_COLOR * (ComponentStyle.SUNFALL_ENERGY_MIN + power * ComponentStyle.SUNFALL_ENERGY_RANGE)
-	$Model/UpperHalo.visible = enabled
-	$Model/LowerHalo.visible = enabled
+	$Model/UpperHalo.visible = operational
+	$Model/LowerHalo.visible = operational
 	$SolarLight.light_energy = power * (ComponentStyle.SUNFALL_LIGHT_DISCHARGE if discharge > 0.0 else ComponentStyle.SUNFALL_LIGHT_IDLE)
 	$OrbitalBeam.visible = discharge > 0.0
 	var width := ComponentStyle.SUNFALL_BEAM_WIDTH + ComponentStyle.SUNFALL_BEAM_PULSE * sin(_time * ComponentStyle.SUNFALL_BEAM_SPEED)

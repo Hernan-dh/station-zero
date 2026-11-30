@@ -53,6 +53,17 @@ func add_object_controls(target: Node3D, controls: Control, panel_top: float) ->
 	_object_controls[target] = {"control": controls, "panel_top": panel_top}
 	controls.visible = target == selected_object
 
+func remove_object_controls(target: Node3D) -> void:
+	if not _object_controls.has(target):
+		return
+	var entry: Dictionary = _object_controls[target]
+	_object_controls.erase(target)
+	var control: Control = entry.control
+	if is_instance_valid(control):
+		control.queue_free()
+	if selected_object == target:
+		set_selection(null)
+
 func select_at(screen_position: Vector2) -> void:
 	var origin := camera.project_ray_origin(screen_position)
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + camera.project_ray_normal(screen_position) * camera.far)

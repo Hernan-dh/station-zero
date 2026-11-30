@@ -3,17 +3,24 @@ extends Node3D
 signal health_changed(current: float, maximum: float)
 signal damaged(amount: float, current: float)
 signal destroyed
+signal power_availability_changed(available: bool)
 
 const NAV_GROUP := &"battlefield_navigation"
 const DAMAGEABLE_GROUP := &"damageable_structures"
+const POWER_GROUP := &"power_grid"
 
 @export var max_health := 200.0
 @export var health := 200.0
 @export var remove_on_destroy := true
+@export var energy_generation := 0.0
+@export var energy_use := 0.0
+@export var power_priority := 10.0
 
+var grid_powered := true
 var _destroyed := false
 
 func _enter_tree() -> void:
+	add_to_group(POWER_GROUP)
 	initialize_health()
 
 func initialize_health() -> void:
@@ -24,6 +31,42 @@ func initialize_health() -> void:
 
 func _structure_node() -> Node3D:
 	return get_parent() as Node3D
+
+func get_energy_use() -> float:
+	return maxf(energy_use, 0.0)
+
+func get_power_priority() -> float:
+	return power_priority
+
+func is_grid_powered() -> bool:
+	return grid_powered
+
+## Energy generated per second by this structure while it is alive.
+func energy_output() -> float:
+	if not is_alive():
+		return 0.0
+	return maxf(energy_generation, 0.0)
+
+## Energy drawn per second while the operator has requested the structure on.
+func energy_demand() -> float:
+	if not is_alive() or not is_power_requested():
+		return 0.0
+	return maxf(energy_use, 0.0)
+
+## Components that can be switched off override this with their requested state.
+func is_power_requested() -> bool:
+	return true
+
+## The economy calls this when the grid can or cannot supply the requested load.
+func set_grid_power(available: bool) -> void:
+	if grid_powered == available:
+		return
+	grid_powered = available
+	_on_grid_power_changed(available)
+	power_availability_changed.emit(available)
+
+func _on_grid_power_changed(_available: bool) -> void:
+	pass
 
 func _ensure_health() -> void:
 	max_health = maxf(max_health, 1.0)
@@ -61,6 +104,7 @@ func _destroy() -> void:
 	var structure := _structure_node()
 	if structure != null and is_instance_valid(structure):
 		structure.remove_from_group(DAMAGEABLE_GROUP)
+		structure.remove_from_group(POWER_GROUP)
 		_disable_structure(structure)
 		var navigation: Node = get_tree().get_first_node_in_group(NAV_GROUP) if is_inside_tree() else null
 		var parent := structure.get_parent()

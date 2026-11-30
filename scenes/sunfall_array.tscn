@@ -28,6 +28,8 @@ radial_segments = 12
 [node name="SunfallArray" type="Node3D" groups=["sunfall_arrays"]]
 script = ExtResource("1")
 metadata/display_name = "Sunfall Array"
+energy_use = 8.0
+power_priority = 70.0
 
 [node name="Model" parent="." instance=ExtResource("2")]
 

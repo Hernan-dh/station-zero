@@ -18,6 +18,8 @@ ring_segments = 6
 [node name="AetherRelay" type="Node3D" groups=["aether_relays"]]
 script = ExtResource("1")
 metadata/display_name = "Aether Relay"
+energy_use = 3.0
+power_priority = 50.0
 
 [node name="Model" parent="." instance=ExtResource("2")]
 

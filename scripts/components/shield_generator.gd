@@ -42,8 +42,14 @@ func _ready() -> void:
 	_sync_visuals()
 	_publish_state(true)
 
+func is_power_requested() -> bool:
+	return powered
+
+func is_grid_operational() -> bool:
+	return powered and grid_powered
+
 func is_active() -> bool:
-	return powered and not overloaded and charge > 0.0
+	return is_grid_operational() and not overloaded and charge > 0.0
 
 func protects_point(world_position: Vector3) -> bool:
 	var point: Vector3 = $ShieldField.to_local(world_position)
@@ -83,12 +89,18 @@ func test_impact() -> void:
 
 func set_powered(value: bool) -> void:
 	powered = value
-	if not powered: _impact_age = ComponentStyle.SHIELD_IMPACT_DECAY
+	if not is_grid_operational(): _impact_age = ComponentStyle.SHIELD_IMPACT_DECAY
+	_sync_visuals()
+	_publish_state()
+
+func _on_grid_power_changed(_available: bool) -> void:
+	if not is_grid_operational(): _impact_age = ComponentStyle.SHIELD_IMPACT_DECAY
 	_sync_visuals()
 	_publish_state()
 
 func status_text() -> String:
 	if not powered: return "POWER OFF • FIELD DOWN"
+	if not grid_powered: return "NO GRID POWER • FIELD DOWN"
 	if overloaded:
 		if _recharge_wait > 0: return "OVERLOAD • RESTART IN %.1f s" % _recharge_wait
 		return "REBUILDING • RESTORES AT 25%"
@@ -97,7 +109,7 @@ func status_text() -> String:
 	return "FIELD ONLINE • FULL CHARGE"
 
 func _physics_process(delta: float) -> void:
-	if not powered or (charge >= capacity and _recharge_wait <= 0.0): return
+	if not is_grid_operational() or (charge >= capacity and _recharge_wait <= 0.0): return
 	var recharge_delta := maxf(0.0, delta - _recharge_wait)
 	_recharge_wait = maxf(0.0, _recharge_wait - delta)
 	charge = minf(capacity, charge + recharge_rate * recharge_delta)
@@ -122,14 +134,15 @@ func _publish_state(force := false) -> void:
 func _sync_visuals() -> void:
 	if _field == null: return
 	var active := is_active()
-	var collapse_flash := powered and overloaded and _impact_age < ComponentStyle.SHIELD_COLLAPSE_FLASH
+	var collapse_flash := is_grid_operational() and overloaded and _impact_age < ComponentStyle.SHIELD_COLLAPSE_FLASH
 	_dome.visible = active or collapse_flash
 	_boundary.visible = active
 	_field.set_shader_parameter("charge", charge / capacity)
 	_field.set_shader_parameter("strength", 1.0 if active else maxf(0.0, 1.0 - _impact_age / ComponentStyle.SHIELD_COLLAPSE_FLASH))
 	_field.set_shader_parameter("impact_age", _impact_age)
-	var intensity := (ComponentStyle.SHIELD_INTENSITY_MIN + ComponentStyle.SHIELD_INTENSITY_RANGE * charge / capacity) if powered else ComponentStyle.SHIELD_OFF_INTENSITY
+	var grid_active := is_grid_operational()
+	var intensity := (ComponentStyle.SHIELD_INTENSITY_MIN + ComponentStyle.SHIELD_INTENSITY_RANGE * charge / capacity) if grid_active else ComponentStyle.SHIELD_OFF_INTENSITY
 	_energy.albedo_color = ComponentStyle.SHIELD_ENERGY_COLOR * intensity
 	_core.albedo_color = ComponentStyle.SHIELD_CORE_COLOR * intensity
-	_energy.emission_enabled = powered
-	_core.emission_enabled = powered
+	_energy.emission_enabled = grid_active
+	_core.emission_enabled = grid_active

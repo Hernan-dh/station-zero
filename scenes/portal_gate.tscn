@@ -18,6 +18,8 @@ height = 0.08
 [node name="PortalGate" type="Node3D" groups=["portal_gates"]]
 script = ExtResource("1")
 metadata/display_name = "Portal Gate"
+energy_use = 5.0
+power_priority = 40.0
 metadata/picking_concave = true
 
 [node name="Model" parent="." instance=ExtResource("2")]

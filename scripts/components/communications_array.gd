@@ -46,15 +46,21 @@ func set_sweeping(enabled: bool) -> void:
 func is_sweeping() -> bool:
 	return _sweeping
 
+func is_power_requested() -> bool:
+	return true
+
+func _on_grid_power_changed(_available: bool) -> void:
+	_publish_state(true)
+
 func _process(delta: float) -> void:
-	if _sweeping:
+	if _sweeping and grid_powered:
 		_bearing = wrapf(_bearing + delta * ComponentStyle.DISH_SWEEP_SPEED, MIN_BEARING, MAX_BEARING)
 		_base.rotation.y = deg_to_rad(_bearing)
 		_publish_state()
 
 func _publish_state(force := false) -> void:
 	# Only the values the panel displays; the sweep no longer emits every frame.
-	var snapshot := {"bearing": roundi(_bearing), "elevation": roundi(_elevation), "sweeping": _sweeping}
+	var snapshot := {"bearing": roundi(_bearing), "elevation": roundi(_elevation), "sweeping": _sweeping, "powered": grid_powered}
 	if force or snapshot != _last_state:
 		_last_state = snapshot
 		state_changed.emit()

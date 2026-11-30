@@ -46,7 +46,16 @@ func set_open(value: bool) -> void:
 	_publish_state()
 
 func is_open() -> bool:
-	return requested_open and aperture >= 1.0
+	return requested_open and grid_powered and aperture >= 1.0
+
+func is_power_requested() -> bool:
+	return requested_open
+
+func _on_grid_power_changed(_available: bool) -> void:
+	if not grid_powered:
+		pulse = 0.0
+	_sync_visuals()
+	_publish_state()
 
 func emit_resonance() -> void:
 	if not is_open() or pulse > 0.0: return
@@ -56,20 +65,21 @@ func emit_resonance() -> void:
 	_publish_state()
 
 func status_text() -> String:
+	if requested_open and not grid_powered: return "NO GRID POWER • GATE DORMANT"
 	if is_open(): return "GATE OPEN • VORTEX STABLE"
 	if requested_open: return "OPENING • STABILIZING VORTEX"
 	if aperture > 0.0: return "CLOSING • DISSIPATING ENERGY"
 	return "GATE DORMANT"
 
 func _process(delta: float) -> void:
-	var target := 1.0 if requested_open else 0.0
+	var target := 1.0 if requested_open and grid_powered else 0.0
 	if aperture == target and pulse <= 0.0: return
 	var previous := aperture
 	aperture = move_toward(aperture, target, delta / maxf(activation_time, .1))
 	pulse = maxf(0.0, pulse - delta / ComponentStyle.PORTAL_PULSE_DECAY)
 	_sync_visuals()
 	if aperture != previous and aperture == target:
-		if requested_open: gate_opened.emit()
+		if target >= 1.0: gate_opened.emit()
 		else: gate_closed.emit()
 	_publish_state()
 

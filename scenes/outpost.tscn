@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="Script" path="res://scripts/outpost.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/camera_controls.tscn" id="2_camera"]
@@ -34,6 +34,8 @@
 [ext_resource type="PackedScene" path="res://scenes/mire_brute.tscn" id="23_mire"]
 
 [ext_resource type="PackedScene" path="res://scenes/storm_mantis.tscn" id="24_mantis"]
+[ext_resource type="Script" path="res://scripts/economy.gd" id="25_economy"]
+[ext_resource type="Script" path="res://scripts/build_manager.gd" id="26_build"]
 
 [node name="StationZero" type="Node3D"]
 script = ExtResource("1")
@@ -49,13 +51,26 @@ camera = NodePath("../CameraControls")
 selection_root = NodePath("..")
 picking_geometry = ExtResource("20_picking")
 
+[node name="Economy" type="Node" parent="."]
+script = ExtResource("25_economy")
+starting_materials = 1500.0
+energy_capacity = 160.0
+starting_energy = 120.0
+
+[node name="BuildManager" type="Node3D" parent="." node_paths=PackedStringArray("camera", "selection_ui", "economy", "structures_root")]
+script = ExtResource("26_build")
+camera = NodePath("../CameraControls")
+selection_ui = NodePath("../SelectionUI")
+economy = NodePath("../Economy")
+structures_root = NodePath("..")
+
 [node name="NavigationBeacon" parent="." instance=ExtResource("4_beacon")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.22, -4)
 
 [node name="CommunicationsArray" parent="." instance=ExtResource("5_array")]
 transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, -8, 0.2, -4.7)
 
-[node name="OutpostInterface" type="CanvasLayer" parent="." node_paths=PackedStringArray("selection_ui", "beacon", "communications_array", "arc_launcher", "shield_generator", "portal_gate", "aether_relay", "sunfall_array")]
+[node name="OutpostInterface" type="CanvasLayer" parent="." node_paths=PackedStringArray("selection_ui", "beacon", "communications_array", "arc_launcher", "shield_generator", "portal_gate", "aether_relay", "sunfall_array", "economy", "build_manager")]
 script = ExtResource("6_interface")
 selection_ui = NodePath("../SelectionUI")
 beacon = NodePath("../NavigationBeacon")
@@ -65,6 +80,8 @@ shield_generator = NodePath("../ShieldGenerator")
 portal_gate = NodePath("../PortalGate")
 aether_relay = NodePath("../AetherRelay")
 sunfall_array = NodePath("../SunfallArray")
+economy = NodePath("../Economy")
+build_manager = NodePath("../BuildManager")
 
 [node name="OutpostEnvironment" parent="." instance=ExtResource("7_environment")]
 

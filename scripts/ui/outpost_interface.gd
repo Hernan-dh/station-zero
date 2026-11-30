@@ -16,6 +16,8 @@ const AetherRelay = preload("res://scripts/components/aether_relay.gd")
 const AetherRelayControls = preload("res://scripts/ui/aether_relay_controls.gd")
 const SunfallArray = preload("res://scripts/components/sunfall_array.gd")
 const SunfallArrayControls = preload("res://scripts/ui/sunfall_array_controls.gd")
+const EconomyHud = preload("res://scripts/ui/economy_hud.gd")
+const BuildMenu = preload("res://scripts/ui/build_menu.gd")
 const IVORY = InterfaceStyle.IVORY
 const TEAL = InterfaceStyle.TEAL
 
@@ -27,6 +29,10 @@ const TEAL = InterfaceStyle.TEAL
 @export var portal_gate: PortalGate
 @export var aether_relay: AetherRelay
 @export var sunfall_array: SunfallArray
+@export var economy: Node
+@export var build_manager: Node
+
+var _hud: EconomyHud
 
 func _ready() -> void:
 	var ui := Control.new()
@@ -41,6 +47,16 @@ func _ready() -> void:
 	accent.color = InterfaceStyle.ACCENT
 	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(accent)
+	if economy != null:
+		_hud = EconomyHud.new()
+		ui.add_child(_hud)
+		_hud.bind(economy)
+	if economy != null and build_manager != null:
+		var build_menu := BuildMenu.new()
+		ui.add_child(build_menu)
+		build_menu.bind(economy, build_manager)
+		build_manager.structure_built.connect(_on_structure_built)
+		build_manager.notice.connect(_on_build_notice)
 	var beacon_controls := BeaconControls.new()
 	beacon_controls.bind(beacon)
 	selection_ui.add_object_controls(beacon, beacon_controls, InterfaceStyle.PANEL_TOP_BEACON)
@@ -69,4 +85,44 @@ func _ready() -> void:
 	ui.add_child(footer)
 	InterfaceStyle.label(footer, "●  OUTPOST ONLINE", InterfaceStyle.FONT_VALUE, TEAL, Vector2(InterfaceStyle.FOOTER_LEFT, InterfaceStyle.FOOTER_TEXT_Y))
 	InterfaceStyle.label(footer, "SECTOR 00   /   OPEN BATTLEFIELD", InterfaceStyle.FONT_BODY, InterfaceStyle.MUTED, Vector2(InterfaceStyle.FOOTER_LEFT, InterfaceStyle.FOOTER_SUBTITLE_Y))
+
+func _on_build_notice(message: String, is_error: bool) -> void:
+	if _hud != null:
+		_hud.show_notice(message, is_error)
+
+func _on_structure_built(target: Node3D) -> void:
+	var controls: Control
+	var panel_top := InterfaceStyle.PANEL_TOP_ARC
+	if target is ArcLauncher:
+		var arc_controls := ArcLauncherControls.new()
+		arc_controls.bind(target)
+		controls = arc_controls
+		panel_top = InterfaceStyle.PANEL_TOP_ARC
+	elif target is ShieldGenerator:
+		var shield_controls := ShieldGeneratorControls.new()
+		shield_controls.bind(target)
+		controls = shield_controls
+		panel_top = InterfaceStyle.PANEL_TOP_SHIELD
+	elif target is PortalGate:
+		var portal_controls := PortalGateControls.new()
+		portal_controls.bind(target)
+		controls = portal_controls
+		panel_top = InterfaceStyle.PANEL_TOP_PORTAL
+	elif target is AetherRelay:
+		var relay_controls := AetherRelayControls.new()
+		relay_controls.bind(target)
+		controls = relay_controls
+		panel_top = InterfaceStyle.PANEL_TOP_RELAY
+	elif target is SunfallArray:
+		var sunfall_controls := SunfallArrayControls.new()
+		sunfall_controls.bind(target)
+		controls = sunfall_controls
+		panel_top = InterfaceStyle.PANEL_TOP_SUNFALL
+	else:
+		return
+	selection_ui.add_object_controls(target, controls, panel_top)
+	target.connect("destroyed", _on_built_structure_destroyed.bind(target))
+
+func _on_built_structure_destroyed(target: Node3D) -> void:
+	selection_ui.remove_object_controls(target)
 

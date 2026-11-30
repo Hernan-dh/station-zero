@@ -56,7 +56,21 @@ func _ready() -> void:
 
 func set_powered(value: bool) -> void:
 	powered = value
-	if not powered:
+	if not is_operational():
+		_target = null
+		_flash_time = 0.0
+		_arc_mesh.clear_surfaces()
+	_update_energy()
+	_publish_state()
+
+func is_power_requested() -> bool:
+	return powered
+
+func is_operational() -> bool:
+	return powered and grid_powered
+
+func _on_grid_power_changed(_available: bool) -> void:
+	if not is_operational():
 		_target = null
 		_flash_time = 0.0
 		_arc_mesh.clear_surfaces()
@@ -77,7 +91,7 @@ func set_bearing(value: float) -> void:
 	_publish_state()
 
 func can_fire() -> bool:
-	return powered and charge >= 1.0
+	return is_operational() and charge >= 1.0
 
 func test_fire() -> void:
 	if can_fire():
@@ -87,12 +101,14 @@ func test_fire() -> void:
 func status_text() -> String:
 	if not powered:
 		return "POWER OFF"
+	if not grid_powered:
+		return "NO GRID POWER • TURRET OFFLINE"
 	if charge < 1.0:
 		return "RECHARGING  %02d%%" % roundi(charge * 100.0)
 	return "AUTO • WATCHING" if automatic else "MANUAL • READY"
 
 func _physics_process(delta: float) -> void:
-	if powered:
+	if is_operational():
 		charge = minf(1.0, charge + delta / maxf(recharge_time, ComponentStyle.ARC_MIN_CHARGE))
 		if automatic:
 			_target = _nearest_target()
@@ -188,11 +204,12 @@ func _process(delta: float) -> void:
 		_arc_mesh.clear_surfaces()
 
 func _update_energy() -> void:
-	var intensity := (ComponentStyle.ARC_INTENSITY_MIN + charge * ComponentStyle.ARC_INTENSITY_RANGE) if powered else ComponentStyle.ARC_OFF_INTENSITY
+	var active := is_operational()
+	var intensity := (ComponentStyle.ARC_INTENSITY_MIN + charge * ComponentStyle.ARC_INTENSITY_RANGE) if active else ComponentStyle.ARC_OFF_INTENSITY
 	_energy.albedo_color = ComponentStyle.ARC_ENERGY_COLOR * intensity
 	_core.albedo_color = ComponentStyle.ARC_CORE_COLOR * intensity
-	_energy.emission_enabled = powered
-	_core.emission_enabled = powered
+	_energy.emission_enabled = active
+	_core.emission_enabled = active
 
 func _draw_arc() -> void:
 	_arc_mesh.clear_surfaces()

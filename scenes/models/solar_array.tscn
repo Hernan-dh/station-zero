@@ -13,6 +13,7 @@
 [node name="SolarArray" type="Node3D" unique_id=898520190]
 script = ExtResource("health_1")
 max_health = 120.0
+energy_generation = 18.0
 health = 120.0
 
 [node name="MergedStatic00" type="MeshInstance3D" parent="." unique_id=278729895]

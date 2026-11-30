@@ -26,17 +26,31 @@ func _ready() -> void:
 
 func set_enabled(enabled: bool) -> void:
 	_enabled = enabled
-	for mat in _materials:
-		mat.emission_enabled = enabled
-	for halo in _halos:
-		halo.visible = enabled
+	_apply_power_state()
 	state_changed.emit()
 
 func is_enabled() -> bool:
 	return _enabled
 
+func is_power_requested() -> bool:
+	return _enabled
+
+func is_active() -> bool:
+	return _enabled and grid_powered
+
+func _on_grid_power_changed(_available: bool) -> void:
+	_apply_power_state()
+	state_changed.emit()
+
+func _apply_power_state() -> void:
+	var active := is_active()
+	for mat in _materials:
+		mat.emission_enabled = active
+	for halo in _halos:
+		halo.visible = active
+
 func _process(delta: float) -> void:
-	if _enabled:
+	if is_active():
 		_time += delta
 		_crystal.rotation.y += delta * ComponentStyle.BEACON_SPIN
 		_crystal.position.y = _crystal_rest_height + sin(_time * ComponentStyle.BEACON_BOB_SPEED) * ComponentStyle.BEACON_BOB_AMPLITUDE

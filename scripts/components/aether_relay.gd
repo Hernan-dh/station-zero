@@ -32,12 +32,23 @@ func _ready() -> void:
 
 func set_enabled(value: bool) -> void:
 	enabled = value
-	if not enabled: pulse = 0.0
+	if not is_grid_operational(): pulse = 0.0
+	_sync_visuals()
+	_publish_state()
+
+func is_power_requested() -> bool:
+	return enabled
+
+func is_grid_operational() -> bool:
+	return enabled and grid_powered
+
+func _on_grid_power_changed(_available: bool) -> void:
+	if not is_grid_operational(): pulse = 0.0
 	_sync_visuals()
 	_publish_state()
 
 func emit_resonance() -> void:
-	if not enabled or attunement < 1.0 or pulse > 0.0: return
+	if not is_grid_operational() or attunement < 1.0 or pulse > 0.0: return
 	pulse = 1.0
 	resonance_emitted.emit()
 	_sync_visuals()
@@ -45,6 +56,7 @@ func emit_resonance() -> void:
 
 func status_text() -> String:
 	if not enabled: return "RELAY DORMANT"
+	if not grid_powered: return "NO GRID POWER • RELAY OFFLINE"
 	if attunement < 1.0: return "ATTUNING CRYSTAL LATTICE"
 	if pulse > 0.0: return "RESONANCE TRANSMITTING"
 	return "LATTICE STABLE • RELAY ONLINE"
@@ -56,7 +68,7 @@ func _process(delta: float) -> void:
 	_satellites.rotation.y -= delta * ComponentStyle.RELAY_SATELLITE_SPIN * attunement
 	_satellites.position.y = _satellite_rest_y + sin(_time * ComponentStyle.RELAY_SATELLITE_BOB_SPEED + ComponentStyle.RELAY_SATELLITE_PHASE) * ComponentStyle.RELAY_SATELLITE_BOB_AMPLITUDE
 	_orbit.rotation.y += delta * ComponentStyle.RELAY_ORBIT_SPIN * attunement
-	attunement = move_toward(attunement, 1.0 if enabled else 0.0, delta / ComponentStyle.RELAY_ATTUNE_TIME)
+	attunement = move_toward(attunement, 1.0 if is_grid_operational() else 0.0, delta / ComponentStyle.RELAY_ATTUNE_TIME)
 	pulse = maxf(0.0, pulse - delta / ComponentStyle.RELAY_PULSE_TIME)
 	_sync_visuals()
 	_publish_state()
