@@ -5,10 +5,12 @@ extends Control
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 
 const PANEL_TOP := 96.0
-const PANEL_HEIGHT := 184.0
+const PANEL_HEIGHT := 232.0
 const NOTICE_SECONDS := 4.0
 const OVERLAY_BG := Color(0.035, 0.043, 0.055, 0.82)
 const CARD_WIDTH := 470.0
+const BEACON_GROUP := &"navigation_beacons"
+const COMMS_GROUP := &"communications_arrays"
 
 var _director: Node
 var _panel: PanelContainer
@@ -17,6 +19,8 @@ var _phase_label: Label
 var _health_label: Label
 var _health_bar: ProgressBar
 var _enemy_label: Label
+var _detect_label: Label
+var _intel_label: Label
 var _time_label: Label
 var _notice: Label
 var _overlay: Control
@@ -74,6 +78,10 @@ func _build() -> void:
 	_health_bar.name = "HabitatHealthBar"
 	_enemy_label = InterfaceStyle.label(box, "", InterfaceStyle.FONT_VALUE, InterfaceStyle.IVORY, Vector2.ZERO)
 	_enemy_label.name = "EnemyCountLabel"
+	_detect_label = InterfaceStyle.label(box, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.TEAL, Vector2.ZERO)
+	_detect_label.name = "DetectionLabel"
+	_intel_label = InterfaceStyle.label(box, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
+	_intel_label.name = "IntelLabel"
 	_time_label = InterfaceStyle.label(box, "", InterfaceStyle.FONT_VALUE, InterfaceStyle.ACCENT, Vector2.ZERO)
 	_time_label.name = "NextWaveLabel"
 	_notice = InterfaceStyle.label(box, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.TEAL, Vector2.ZERO)
@@ -142,6 +150,8 @@ func _sync() -> void:
 
 	_enemy_label.text = "HOSTILES REMAINING   %d%s" % [
 		remaining, (" / %d" % total) if phase == &"combat" else ""]
+	_sync_detection()
+	_sync_intel(next_wave)
 
 	var habitat: Node = _director.call("get_habitat")
 	var health := 0.0
@@ -164,6 +174,42 @@ func _sync() -> void:
 
 	if over and not _overlay.visible:
 		_on_game_over(wave)
+
+func _sync_detection() -> void:
+	var beacon := get_tree().get_first_node_in_group(BEACON_GROUP)
+	if beacon == null or not is_instance_valid(beacon) or not beacon.has_method("is_active"):
+		_detect_label.text = "THREAT DETECTION   OFFLINE"
+		return
+	if not bool(beacon.call("is_active")):
+		_detect_label.text = "THREAT DETECTION   OFFLINE"
+		return
+	var contacts: Array = beacon.call("get_detected_contacts")
+	var nearest := float(beacon.call("nearest_contact_distance"))
+	if contacts.is_empty():
+		_detect_label.text = "BEACON SCANNING   •   NO CONTACTS"
+		return
+	_detect_label.text = "BEACON TRACKING   %d CONTACTS   /   NEAREST %.0f m" % [contacts.size(), nearest]
+
+func _sync_intel(next_wave: int) -> void:
+	var comms := get_tree().get_first_node_in_group(COMMS_GROUP)
+	if comms == null or not is_instance_valid(comms) or not comms.has_method("provides_intel"):
+		_intel_label.text = "INTEL   OFFLINE"
+		return
+	if not bool(comms.call("provides_intel")):
+		_intel_label.text = "INTEL   OFFLINE • COMMS ARRAY NEEDS POWER"
+		return
+	var level := int(comms.call("intel_level"))
+	var previews: Array = _director.call("get_wave_previews", level)
+	var parts := PackedStringArray()
+	for preview in previews:
+		parts.append(_preview_text(preview))
+	_intel_label.text = "INTEL   " + "   /   ".join(parts)
+
+func _preview_text(preview: Dictionary) -> String:
+	var elite := "E" if bool(preview.get("elite", false)) else ""
+	return "W%02d %dB+%dM%s" % [
+		int(preview.get("wave", 0)), int(preview.get("brutes", 0)),
+		int(preview.get("mantises", 0)), elite]
 
 func _on_wave_completed(_wave: int, reward: int) -> void:
 	_show_notice("WAVE CLEARED • +%d MATERIALS" % reward, false)

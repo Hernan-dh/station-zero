@@ -19,7 +19,7 @@
 [ext_resource type="Material" path="res://resources/materials/ivory.tres" id="17_xrg24"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/outpost_perimeter_access/mesh_10.res" id="18_ma07o"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/outpost_perimeter_access/mesh_11.res" id="19_he8ep"]
-[ext_resource type="Script" path="res://scripts/components/damageable_structure.gd" id="health_1"]
+[ext_resource type="Script" path="res://scripts/components/fortification.gd" id="health_1"]
 
 [node name="Fortifications" type="Node3D" unique_id=1423531323]
 script = ExtResource("health_1")

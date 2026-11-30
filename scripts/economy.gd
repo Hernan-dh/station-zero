@@ -9,8 +9,11 @@ extends Node
 signal changed
 
 const POWER_GROUP := &"power_grid"
+const ECONOMY_GROUP := &"economy"
+const STORAGE_GROUP := &"material_storage"
 
 @export var starting_materials := 1200.0
+@export var base_material_capacity := 2000.0
 @export var energy_capacity := 160.0
 @export var starting_energy := 120.0
 @export var base_generation := 0.0
@@ -21,13 +24,17 @@ var energy := 0.0
 var _generation := 0.0
 var _demand := 0.0
 var _allocated := 0.0
+var _material_capacity := 2000.0
 var _shortage := false
 var _last_snapshot := {}
 
 func _ready() -> void:
+	add_to_group(ECONOMY_GROUP)
 	materials = maxf(0.0, starting_materials)
 	energy_capacity = maxf(1.0, energy_capacity)
 	energy = clampf(starting_energy, 0.0, energy_capacity)
+	_material_capacity = maxf(0.0, base_material_capacity)
+	materials = minf(materials, _material_capacity)
 	_update_grid(0.0)
 	_publish(true)
 
@@ -39,6 +46,13 @@ func _process(delta: float) -> void:
 
 func get_materials() -> int:
 	return floori(materials)
+
+## Materials the outpost can hold. Service crates raise this ceiling.
+func get_material_capacity() -> float:
+	return _material_capacity
+
+func storage_bonus() -> float:
+	return maxf(0.0, _material_capacity - base_material_capacity)
 
 func get_energy() -> float:
 	return energy
@@ -70,7 +84,7 @@ func spend(cost: float) -> bool:
 func add_materials(amount: float) -> void:
 	if amount <= 0.0:
 		return
-	materials += amount
+	materials = minf(_material_capacity, materials + amount)
 	_publish(true)
 
 func energy_fraction() -> float:
@@ -84,6 +98,16 @@ func grid_status_text() -> String:
 	return "GRID STABLE"
 
 func _update_grid(delta: float) -> void:
+	var capacity := maxf(0.0, base_material_capacity)
+	for node in get_tree().get_nodes_in_group(STORAGE_GROUP):
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		if node.has_method("storage_capacity"):
+			capacity += maxf(0.0, float(node.call("storage_capacity")))
+	_material_capacity = capacity
+	if materials > _material_capacity:
+		materials = _material_capacity
+
 	var consumers: Array[Node] = []
 	var requested: Array[Node] = []
 	var generation := maxf(0.0, base_generation)
@@ -144,6 +168,7 @@ func _update_grid(delta: float) -> void:
 func _publish(force := false) -> void:
 	var snapshot := {
 		"materials": get_materials(),
+		"material_capacity": roundi(_material_capacity),
 		"energy": roundi(energy),
 		"capacity": roundi(energy_capacity),
 		"generation": roundi(_generation),

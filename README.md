@@ -105,6 +105,31 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   `selection_ignore`, `attachment_path`, `occupied`, `entrance`, etc.) plus a
   validation pass that reports malformed metadata instead of silently hiding it.
 
+## Base-defense roles
+
+Every outpost building now has a gameplay function in the survival loop, and
+selecting one shows its live statistics and operational status:
+
+| Building | Role |
+| --- | --- |
+| Habitat | Central objective; the run ends if it falls, and it can be repaired with construction materials. |
+| Solar Array | Generates power for the outpost grid. |
+| Navigation Beacon | Detects approaching hostiles and feeds target coordinates to Arc Launchers, extending their range. |
+| Communications Array | Provides advance wave intel; Communications Antennas extend coverage to later waves. |
+| Arc Launcher | Automatically tracks and fires on nearby enemies. |
+| Shield Generator | Absorbs damage aimed at nearby allied structures until its shield is overloaded. |
+| Portal Gate | Summons allied aether constructs; automatic summoning can be toggled during combat. |
+| Aether Relay | Accelerates the ability cooldowns of nearby structures (Arc, Shield, Portal, Sunfall). |
+| Sunfall Array | Calls a targeted orbital area strike on the densest hostile cluster in range. |
+| Fortifications | Destructible barriers that block ground routes until they are breached. |
+| Service Crates | Extend construction-material storage capacity while they stand. |
+
+The shared support links live in `scripts/components/support_network.gd`; the
+new roles are implemented by `solar_array.gd`, `service_crate.gd`,
+`communications_antenna.gd`, `fortification.gd`, `habitat.gd` and
+`reinforcement.gd` under `scripts/components/`, with matching panels in
+`scripts/ui/`.
+
 ## Rebuilding content
 
 Run Godot from the project root, once per generator, in this order:

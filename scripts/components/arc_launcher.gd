@@ -7,6 +7,7 @@ signal fired(endpoint: Vector3)
 
 const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
+const BEACON_GROUP := &"navigation_beacons"
 const ARC_CYAN = preload("res://resources/materials/arc_cyan.tres")
 const ARC_WHITE = preload("res://resources/materials/arc_white.tres")
 
@@ -93,6 +94,18 @@ func set_bearing(value: float) -> void:
 func can_fire() -> bool:
 	return is_operational() and charge >= 1.0
 
+## Recharge time after Aether Relay acceleration.
+func effective_recharge_time() -> float:
+	if not is_inside_tree():
+		return recharge_time
+	var scale := SupportNetwork.cooldown_scale(get_tree(), global_position)
+	return maxf(ComponentStyle.ARC_MIN_CHARGE, recharge_time * scale)
+
+func is_relay_assisted() -> bool:
+	if not is_inside_tree():
+		return false
+	return SupportNetwork.cooldown_scale(get_tree(), global_position) < 0.999
+
 func test_fire() -> void:
 	if can_fire():
 		# A harmless discharge in the current direction; never damages an unseen target.
@@ -109,7 +122,7 @@ func status_text() -> String:
 
 func _physics_process(delta: float) -> void:
 	if is_operational():
-		charge = minf(1.0, charge + delta / maxf(recharge_time, ComponentStyle.ARC_MIN_CHARGE))
+		charge = minf(1.0, charge + delta / effective_recharge_time())
 		if automatic:
 			_target = _nearest_target()
 			if is_instance_valid(_target):
@@ -130,7 +143,7 @@ func _physics_process(delta: float) -> void:
 
 func _nearest_target() -> Node3D:
 	var nearest: Node3D
-	var best := attack_range * attack_range
+	var best := INF
 	for candidate in get_tree().get_nodes_in_group("enemies"):
 		if not candidate is Node3D or candidate.is_queued_for_deletion() or not candidate.has_method("take_damage"):
 			continue
@@ -142,10 +155,28 @@ func _nearest_target() -> Node3D:
 		if pitch > -ComponentStyle.ARC_ELEVATION_MIN or pitch < -ComponentStyle.ARC_ELEVATION_MAX:
 			continue
 		var distance := _muzzle.global_position.distance_squared_to(point)
-		if distance <= best and _has_line_of_sight(candidate, point):
+		var limit := attack_range * _beacon_range_multiplier(point)
+		if distance <= limit * limit and distance < best and _has_line_of_sight(candidate, point):
 			best = distance
 			nearest = candidate
 	return nearest
+
+## A powered Navigation Beacon feeds target coordinates to the turret, extending
+## its engagement envelope to tracked contacts.
+func _beacon_range_multiplier(point: Vector3) -> float:
+	var multiplier := 1.0
+	for beacon in get_tree().get_nodes_in_group(BEACON_GROUP):
+		if not is_instance_valid(beacon) or not beacon.has_method("detects_point"):
+			continue
+		if bool(beacon.call("detects_point", point)):
+			var bonus := 0.25
+			if "tracking_range_bonus" in beacon:
+				bonus = float(beacon.get("tracking_range_bonus"))
+			multiplier = maxf(multiplier, 1.0 + maxf(0.0, bonus))
+	return multiplier
+
+func is_beacon_tracked(point: Vector3) -> bool:
+	return _beacon_range_multiplier(point) > 1.0
 
 func _has_line_of_sight(target: Node3D, point: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state

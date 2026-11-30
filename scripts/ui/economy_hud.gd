@@ -61,9 +61,10 @@ func _sync() -> void:
 	var materials: int = int(_economy.call("get_materials"))
 	var energy: float = float(_economy.call("get_energy"))
 	var capacity: float = float(_economy.get("energy_capacity"))
+	var material_capacity := float(_economy.call("get_material_capacity"))
 	var generation: int = roundi(float(_economy.call("get_generation")))
 	var demand: int = roundi(float(_economy.call("get_demand")))
-	_materials.text = "CONSTRUCTION MATERIALS   %d" % materials
+	_materials.text = "CONSTRUCTION MATERIALS   %d / %d" % [materials, roundi(material_capacity)]
 	_energy_label.text = "ENERGY   %d / %d" % [roundi(energy), roundi(capacity)]
 	_energy_bar.max_value = maxf(capacity, 1.0)
 	_energy_bar.value = energy

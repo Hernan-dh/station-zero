@@ -4,6 +4,7 @@ extends "res://scripts/components/damageable_structure.gd"
 signal state_changed
 
 const ComponentStyle = preload("res://scripts/component_style.gd")
+const GROUP := &"communications_arrays"
 
 const MIN_BEARING := -180.0
 const MAX_BEARING := 180.0
@@ -17,10 +18,41 @@ var _last_state := {}
 @onready var _base: Node3D = $Model/AzimuthBearing
 @onready var _dish: Node3D = $Model/AzimuthBearing/ElevationHinge
 
+func _enter_tree() -> void:
+	super._enter_tree()
+	add_to_group(GROUP)
+
 func _ready() -> void:
+	add_to_group(GROUP)
 	_base.rotation.y = deg_to_rad(_bearing)
 	_dish.rotation.x = -deg_to_rad(_elevation)
 	_publish_state(true)
+
+func is_operational() -> bool:
+	return is_alive() and grid_powered
+
+## The array is the base of the communications network. Intel is available
+## while it is powered; Communications Antennas extend its coverage.
+func provides_intel() -> bool:
+	return is_operational()
+
+func intel_level() -> int:
+	if not provides_intel():
+		return 0
+	var level := 1
+	for antenna in get_tree().get_nodes_in_group("comms_antennas"):
+		if is_instance_valid(antenna) and antenna.has_method("coverage"):
+			level += int(antenna.call("coverage"))
+	return clampi(level, 1, 3)
+
+func status_text() -> String:
+	if not is_alive():
+		return "ARRAY DESTROYED • INTEL LOST"
+	if not grid_powered:
+		return "NO GRID POWER • INTEL OFFLINE"
+	if _sweeping:
+		return "INTEL LINK ONLINE • SWEEPING"
+	return "INTEL LINK ONLINE • WAVE DATA READY"
 
 func set_bearing(value: float) -> void:
 	_sweeping = false
@@ -60,7 +92,14 @@ func _process(delta: float) -> void:
 
 func _publish_state(force := false) -> void:
 	# Only the values the panel displays; the sweep no longer emits every frame.
-	var snapshot := {"bearing": roundi(_bearing), "elevation": roundi(_elevation), "sweeping": _sweeping, "powered": grid_powered}
+	var snapshot := {
+		"status": status_text(),
+		"bearing": roundi(_bearing),
+		"elevation": roundi(_elevation),
+		"sweeping": _sweeping,
+		"powered": grid_powered,
+		"intel": intel_level(),
+	}
 	if force or snapshot != _last_state:
 		_last_state = snapshot
 		state_changed.emit()

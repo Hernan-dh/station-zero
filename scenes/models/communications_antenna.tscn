@@ -4,12 +4,14 @@
 [ext_resource type="Material" path="res://resources/materials/gold_glow_1_5.tres" id="2_2luw6"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/communications_antenna/mesh_00.res" id="2_nk1m1"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/communications_antenna/mesh_01.res" id="4_ygnrm"]
-[ext_resource type="Script" path="res://scripts/components/damageable_structure.gd" id="health_1"]
+[ext_resource type="Script" path="res://scripts/components/communications_antenna.gd" id="health_1"]
 
 [node name="CommunicationsAntenna" type="Node3D" unique_id=1490006616]
 script = ExtResource("health_1")
 max_health = 100.0
 health = 100.0
+energy_use = 1.5
+power_priority = 30.0
 metadata/display_name = "Communications Antenna"
 
 [node name="MergedStatic00" type="MeshInstance3D" parent="." unique_id=1193381297]

@@ -8,7 +8,7 @@
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/solar_array/mesh_01.res" id="4_jh3mw"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/solar_array/mesh_02.res" id="6_xmi5o"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/solar_array/mesh_03.res" id="8_y8x3s"]
-[ext_resource type="Script" path="res://scripts/components/damageable_structure.gd" id="health_1"]
+[ext_resource type="Script" path="res://scripts/components/solar_array.gd" id="health_1"]
 
 [node name="SolarArray" type="Node3D" unique_id=898520190]
 script = ExtResource("health_1")

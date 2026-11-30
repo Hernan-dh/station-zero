@@ -191,6 +191,28 @@ func reward_for_wave(wave: int) -> int:
 		reward = int(round(float(reward) * 1.5))
 	return reward
 
+## Advance intel used by the Communications Array: composition and strength of
+## an upcoming wave without spawning anything.
+func get_wave_preview(wave: int) -> Dictionary:
+	var count := wave_enemy_count(wave)
+	var mantises := _mantis_count(wave, count)
+	return {
+		"wave": wave,
+		"count": count,
+		"mantises": mantises,
+		"brutes": maxi(0, count - mantises),
+		"elite": _is_elite_wave(wave),
+		"health_multiplier": _health_multiplier(wave),
+		"damage_multiplier": _damage_multiplier(wave),
+	}
+
+## Previews the next `levels` waves, clamped to what the network can see.
+func get_wave_previews(levels: int) -> Array[Dictionary]:
+	var previews: Array[Dictionary] = []
+	for offset in clampi(levels, 0, 3):
+		previews.append(get_wave_preview(get_next_wave() + offset))
+	return previews
+
 func _is_elite_wave(wave: int) -> bool:
 	return elite_interval > 0 and wave % elite_interval == 0
 

@@ -8,6 +8,7 @@ signal power_availability_changed(available: bool)
 const NAV_GROUP := &"battlefield_navigation"
 const DAMAGEABLE_GROUP := &"damageable_structures"
 const POWER_GROUP := &"power_grid"
+const SupportNetwork = preload("res://scripts/components/support_network.gd")
 
 @export var max_health := 200.0
 @export var health := 200.0
@@ -76,11 +77,24 @@ func take_damage(amount: float, _source: Node = null) -> void:
 	if _destroyed or not is_finite(amount) or amount <= 0.0:
 		return
 	_ensure_health()
-	health = maxf(0.0, health - amount)
+	var structure := _structure_node()
+	var structural := amount
+	if structure != null and is_instance_valid(structure) and is_inside_tree():
+		structural = SupportNetwork.absorb_damage(get_tree(), self, amount, _damage_point(structure))
+	if structural <= 0.0:
+		# A shield generator covered the whole hit; the structure is untouched.
+		damaged.emit(amount, health)
+		return
+	health = maxf(0.0, health - structural)
 	health_changed.emit(health, max_health)
-	damaged.emit(amount, health)
+	damaged.emit(structural, health)
 	if health <= 0.0:
 		_destroy()
+
+func _damage_point(structure: Node) -> Vector3:
+	if structure is Node3D:
+		return (structure as Node3D).global_position + Vector3.UP * 0.6
+	return Vector3.ZERO
 
 func is_alive() -> bool:
 	return not _destroyed and health > 0.0

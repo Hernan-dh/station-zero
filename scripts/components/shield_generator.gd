@@ -11,12 +11,14 @@ const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
 const ARC_CYAN = preload("res://resources/materials/arc_cyan.tres")
 const ARC_WHITE = preload("res://resources/materials/arc_white.tres")
+const GROUP := &"shield_generators"
 
 @export_range(1.0, 10000.0) var capacity := 240.0
 @export_range(0.1, 1000.0) var recharge_rate := 30.0
 @export_range(0.0, 60.0) var recharge_delay := 3.0
 @export_range(0.0, 60.0) var collapse_delay := 6.0
 @export_range(0.5, 20.0) var shield_radius := 2.2
+@export_range(1.0, 30.0) var protection_radius := 15.0
 
 var powered := true
 var charge := 0.0
@@ -30,7 +32,12 @@ var _core: StandardMaterial3D
 @onready var _dome: MeshInstance3D = $ShieldField/Dome
 @onready var _boundary: MeshInstance3D = $ShieldField/Boundary
 
+func _enter_tree() -> void:
+	super._enter_tree()
+	add_to_group(GROUP)
+
 func _ready() -> void:
+	add_to_group(GROUP)
 	charge = capacity
 	_field = _dome.material_override.duplicate()
 	_dome.material_override = _field
@@ -52,8 +59,30 @@ func is_active() -> bool:
 	return is_grid_operational() and not overloaded and charge > 0.0
 
 func protects_point(world_position: Vector3) -> bool:
-	var point: Vector3 = $ShieldField.to_local(world_position)
-	return is_active() and point.y >= ComponentStyle.SHIELD_PROTECTION_BOTTOM and point.length_squared() <= ComponentStyle.SHIELD_PROTECTION_RADIUS
+	if not is_active():
+		return false
+	var offset := world_position - global_position
+	if offset.y < ComponentStyle.SHIELD_PROTECTION_BOTTOM:
+		return false
+	return offset.length_squared() <= protection_radius * protection_radius
+
+## Recharge rate after Aether Relay acceleration.
+func effective_recharge_rate() -> float:
+	if not is_inside_tree():
+		return recharge_rate
+	var scale := SupportNetwork.cooldown_scale(get_tree(), global_position)
+	return recharge_rate / maxf(0.05, scale)
+
+func protected_structure_count() -> int:
+	if not is_active() or not is_inside_tree():
+		return 0
+	var count := 0
+	for node in get_tree().get_nodes_in_group(DAMAGEABLE_GROUP):
+		if node == self or not node is Node3D or not is_instance_valid(node):
+			continue
+		if protects_point((node as Node3D).global_position):
+			count += 1
+	return count
 
 func absorb_damage(amount: float, world_position: Vector3) -> float:
 	if not is_finite(amount) or amount <= 0.0:
@@ -112,7 +141,7 @@ func _physics_process(delta: float) -> void:
 	if not is_grid_operational() or (charge >= capacity and _recharge_wait <= 0.0): return
 	var recharge_delta := maxf(0.0, delta - _recharge_wait)
 	_recharge_wait = maxf(0.0, _recharge_wait - delta)
-	charge = minf(capacity, charge + recharge_rate * recharge_delta)
+	charge = minf(capacity, charge + effective_recharge_rate() * recharge_delta)
 	if overloaded and charge >= capacity * ComponentStyle.SHIELD_RESTORE_FRACTION:
 		overloaded = false
 		shield_restored.emit()
@@ -126,7 +155,15 @@ func _process(delta: float) -> void:
 
 func _publish_state(force := false) -> void:
 	# Status includes the recharge countdown; charge is shown as an integer.
-	var snapshot := {"status": status_text(), "charge": roundi(charge), "powered": powered, "overloaded": overloaded, "active": is_active()}
+	var snapshot := {
+		"status": status_text(),
+		"charge": roundi(charge),
+		"powered": powered,
+		"overloaded": overloaded,
+		"active": is_active(),
+		"protected": protected_structure_count(),
+		"radius": roundi(protection_radius),
+	}
 	if force or snapshot != _last_state:
 		_last_state = snapshot
 		state_changed.emit()

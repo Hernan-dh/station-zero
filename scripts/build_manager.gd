@@ -21,7 +21,7 @@ const BLUEPRINTS := [
 		"energy_use": 0.0,
 		"energy_generation": 0.0,
 		"defense": true,
-		"detail": "Armoured perimeter segment.",
+		"detail": "Destructible barrier. Blocks ground routes until enemies break through.",
 	},
 	{
 		"id": "arc",
@@ -32,7 +32,7 @@ const BLUEPRINTS := [
 		"energy_use": 4.0,
 		"energy_generation": 0.0,
 		"defense": true,
-		"detail": "Automatic arc turret. Draws 4 power.",
+		"detail": "Automatic arc turret. Draws 4 power; Navigation Beacon extends its range.",
 	},
 	{
 		"id": "shield",
@@ -43,7 +43,7 @@ const BLUEPRINTS := [
 		"energy_use": 6.0,
 		"energy_generation": 0.0,
 		"defense": true,
-		"detail": "Protective dome. Draws 6 power.",
+		"detail": "Absorbs damage aimed at nearby allied structures. Draws 6 power.",
 	},
 	{
 		"id": "solar",

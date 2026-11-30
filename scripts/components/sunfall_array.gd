@@ -1,23 +1,38 @@
 extends "res://scripts/components/damageable_structure.gd"
-## Local orbital uplink demonstration; consumers can subscribe to beam_fired.
+## Orbital strike pylon. Charges a solar beam and calls an area strike on the
+## tightest cluster of hostiles inside its firing envelope.
 signal state_changed
 signal beam_fired
+signal orbital_strike(target: Vector3, hits: int)
 
 const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
+const GROUP := &"sunfall_arrays"
+const ENEMY_GROUP := &"enemies"
 
 @export var starts_enabled := true
 @export var recharge_seconds := 6.0
+@export_range(5.0, 120.0) var attack_range := 42.0
+@export_range(2.0, 20.0) var effect_radius := 4.5
+@export var beam_damage := 140.0
+@export var auto_target := true
 const DISCHARGE_SECONDS := 1.2
 var enabled := true
 var charge := 1.0
 var discharge := 0.0
 var _time := 0.0
 var _last_state := {}
+var _last_hits := 0
+var _strike_point := Vector3.ZERO
 var _energy: StandardMaterial3D
 var _core_rest_y := 0.0
 
+func _enter_tree() -> void:
+	super._enter_tree()
+	add_to_group(GROUP)
+
 func _ready() -> void:
+	add_to_group(GROUP)
 	enabled = starts_enabled
 	charge = 1.0 if enabled else 0.0
 	_core_rest_y = $Model/SolarCore.position.y
@@ -47,20 +62,85 @@ func _on_grid_power_changed(_available: bool) -> void:
 	_sync_visuals()
 	_publish_state()
 
+func effective_recharge_seconds() -> float:
+	if not is_inside_tree():
+		return recharge_seconds
+	return recharge_seconds * SupportNetwork.cooldown_scale(get_tree(), global_position)
+
+func contacts_in_range() -> Array[Node3D]:
+	var contacts: Array[Node3D] = []
+	if not is_inside_tree():
+		return contacts
+	for node in get_tree().get_nodes_in_group(ENEMY_GROUP):
+		if not node is Node3D or not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		if node.has_method("is_alive") and not bool(node.call("is_alive")):
+			continue
+		if _flat_distance(global_position, (node as Node3D).global_position) <= attack_range:
+			contacts.append(node as Node3D)
+	return contacts
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+## Picks the biggest cluster of hostiles and returns its centroid and members.
+func _best_strike() -> Dictionary:
+	var contacts := contacts_in_range()
+	if contacts.is_empty():
+		return {}
+	var best_score := 0
+	var best_center := Vector3.ZERO
+	var best_members: Array[Node3D] = []
+	for anchor in contacts:
+		var members: Array[Node3D] = []
+		var center := Vector3.ZERO
+		for candidate in contacts:
+			if _flat_distance(anchor.global_position, candidate.global_position) <= effect_radius:
+				members.append(candidate)
+				center += candidate.global_position
+		if members.is_empty():
+			continue
+		center /= float(members.size())
+		var score := members.size() * 1000 - int(_flat_distance(global_position, center))
+		if score > best_score:
+			best_score = score
+			best_center = center
+			best_members = members
+	return {"center": best_center, "members": best_members}
+
 func fire_beam() -> void:
 	if not is_grid_operational() or charge < 1.0 or discharge > 0.0: return
+	var strike := _best_strike() if auto_target else {}
+	_last_hits = 0
+	if not strike.is_empty():
+		_strike_point = strike.center
+		for target in strike.members:
+			if not is_instance_valid(target):
+				continue
+			var distance := _flat_distance(_strike_point, (target as Node3D).global_position)
+			var falloff := lerpf(1.0, 0.5, clampf(distance / maxf(effect_radius, 0.01), 0.0, 1.0))
+			if target.has_method("take_damage"):
+				target.call("take_damage", beam_damage * falloff)
+				_last_hits += 1
+	else:
+		_strike_point = global_position
+	$OrbitalBeam.global_position = _strike_point
 	charge = 0.0
 	discharge = DISCHARGE_SECONDS
 	_sync_visuals()
 	beam_fired.emit()
-	_publish_state()
+	orbital_strike.emit(_strike_point, _last_hits)
+	_publish_state(true)
 
 func status_text() -> String:
 	if not enabled: return "ARRAY OFFLINE"
 	if not grid_powered: return "NO GRID POWER • ARRAY OFFLINE"
-	if discharge > 0.0: return "ORBITAL BEAM DISCHARGING"
-	if charge < 1.0: return "ACCUMULATING SOLAR FLUX"
-	return "SOLAR CORE STABLE • BEAM READY"
+	if discharge > 0.0: return "ORBITAL BEAM DISCHARGING • %d HIT%s" % [_last_hits, "" if _last_hits == 1 else "S"]
+	if charge < 1.0: return "ACCUMULATING SOLAR FLUX • %d%%" % roundi(charge * 100.0)
+	var contacts := contacts_in_range().size()
+	if contacts > 0:
+		return "SOLAR CORE READY • %d CONTACTS IN RANGE" % contacts
+	return "SOLAR CORE STABLE • NO TARGETS"
 
 func _process(delta: float) -> void:
 	_time += delta
@@ -72,12 +152,19 @@ func _process(delta: float) -> void:
 	if discharge > 0.0:
 		discharge = maxf(0.0, discharge - delta)
 	elif operational:
-		charge = move_toward(charge, 1.0, delta / maxf(.1, recharge_seconds))
+		charge = move_toward(charge, 1.0, delta / maxf(.1, effective_recharge_seconds()))
 	_sync_visuals()
 	_publish_state()
 
 func _publish_state(force := false) -> void:
-	var snapshot := {"status": status_text(), "charge": roundi(charge * 100.0), "enabled": enabled, "discharging": discharge > 0.0}
+	var snapshot := {
+		"status": status_text(),
+		"charge": roundi(charge * 100.0),
+		"enabled": enabled,
+		"discharging": discharge > 0.0,
+		"hits": _last_hits,
+		"targets": contacts_in_range().size(),
+	}
 	if force or snapshot != _last_state:
 		_last_state = snapshot
 		state_changed.emit()

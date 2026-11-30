@@ -38,7 +38,7 @@
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/habitat_access/mesh_26.res" id="36_girai"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/habitat_access/mesh_27.res" id="37_4k15y"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/habitat_access/mesh_28.res" id="38_76nqq"]
-[ext_resource type="Script" path="res://scripts/components/damageable_structure.gd" id="health_1"]
+[ext_resource type="Script" path="res://scripts/components/habitat.gd" id="health_1"]
 
 [node name="Habitat" type="Node3D" unique_id=1400288563]
 script = ExtResource("health_1")
