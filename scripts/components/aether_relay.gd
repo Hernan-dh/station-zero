@@ -9,6 +9,7 @@ const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
 const GROUP := &"aether_relays"
 const POWERED_GROUP := &"power_grid"
+const AFFECTED_SCAN_MS := 250
 
 @export var starts_enabled := true
 @export_range(1.0, 40.0) var acceleration_radius := 12.0
@@ -22,6 +23,8 @@ var _last_state := {}
 var _gems: Array[ShaderMaterial] = []
 var _crystal_rest_y := 0.0
 var _satellite_rest_y := 0.0
+var _affected_count := 0
+var _affected_scanned_at := -100000
 @onready var _crystal: Node3D = $Model/SuspendedCrystal
 @onready var _satellites: Node3D = $Model/SatelliteShards
 @onready var _orbit: Node3D = $Model/GoldenOrbit
@@ -44,6 +47,7 @@ func _ready() -> void:
 
 func set_enabled(value: bool) -> void:
 	enabled = value
+	_affected_scanned_at = -100000
 	if not is_grid_operational(): pulse = 0.0
 	_sync_visuals()
 	_publish_state()
@@ -66,16 +70,21 @@ func cooldown_scale_at(world_position: Vector3) -> float:
 
 func affected_structure_count() -> int:
 	if not is_accelerating() or not is_inside_tree():
+		_affected_count = 0
 		return 0
-	var count := 0
-	for node in get_tree().get_nodes_in_group(POWERED_GROUP):
-		if node == self or not node is Node3D or not is_instance_valid(node):
-			continue
-		if (node as Node3D).global_position.distance_to(global_position) <= acceleration_radius:
-			count += 1
-	return count
+	var now := Time.get_ticks_msec()
+	if now - _affected_scanned_at >= AFFECTED_SCAN_MS:
+		_affected_count = 0
+		for node in get_tree().get_nodes_in_group(POWERED_GROUP):
+			if node == self or not node is Node3D or not is_instance_valid(node):
+				continue
+			if (node as Node3D).global_position.distance_to(global_position) <= acceleration_radius:
+				_affected_count += 1
+		_affected_scanned_at = now
+	return _affected_count
 
 func _on_grid_power_changed(_available: bool) -> void:
+	_affected_scanned_at = -100000
 	if not is_grid_operational(): pulse = 0.0
 	_sync_visuals()
 	_publish_state()

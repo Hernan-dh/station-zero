@@ -22,6 +22,7 @@ const DIRECTOR_GROUP := &"wave_director"
 const ENEMY_GROUP := &"enemies"
 const HABITAT_GROUP := &"habitat"
 const NAV_GROUP := &"battlefield_navigation"
+const LANE_GROUP := &"enemy_approaches"
 
 const PHASE_PREPARATION := &"preparation"
 const PHASE_COMBAT := &"combat"
@@ -125,15 +126,11 @@ func _find_economy() -> Node:
 
 func _collect_lanes() -> void:
 	_lanes.clear()
-	var parent := get_parent()
-	if parent == null:
-		return
-	var lanes_root := parent.get_node_or_null("AttackLanes")
-	if lanes_root == null:
-		return
-	for child in lanes_root.get_children():
-		if child is Node3D and str(child.name).begins_with("AttackLane"):
-			_lanes.append(child)
+	for node in get_tree().get_nodes_in_group(LANE_GROUP):
+		if node is Node3D and not _lanes.has(node):
+			_lanes.append(node as Node3D)
+	_lanes.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return str(a.name) < str(b.name))
 
 func _habitat_destroyed() -> bool:
 	if _habitat == null or not is_instance_valid(_habitat):

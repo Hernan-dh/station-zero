@@ -28,16 +28,19 @@ def mat(name, color, rough=.8, emission=0):
         p.inputs['Emission Strength'].default_value = emission
     return m
 
-hide = mat('Creased charcoal hide', (.052, .046, .060))
-fold = mat('Deep folds and sockets', (.025, .032, .022))
-plates = [mat('Basalt carapace %02d' % i, c) for i, c in enumerate([
-    (.105,.093,.115), (.15,.137,.15), (.075,.068,.082), (.18,.165,.17), (.12,.105,.145)])]
-edge = mat('Weathered horn', (.43,.405,.29))
-bone = mat('Old ivory claws', (.64,.63,.39))
+# Keep the palette to a small set of materials so the exported brutes use few
+# primitives/draw calls. The old five carapace variants and three venom shades
+# exported thirteen separate materials for every spawned unit.
+hide = mat('Creased charcoal hide', (.045, .040, .052))
+fold = hide
+carapace = mat('Basalt carapace', (.115, .102, .132))
+plates = [carapace, carapace, carapace, carapace, carapace]
+edge = mat('Weathered horn and bone', (.53, .51, .34))
+bone = edge
 moss = mat('Olive lichen', (.065,.095,.023))
-acid = mat('Bioluminescent venom', (.19,.64,.008), .32, 1.15)
-bright = mat('Venom highlights and eyes', (.4,.95,.025), .26, 1.7)
-sac = mat('Toxic gland membrane', (.22,.40,.025), .38)
+acid = mat('Bioluminescent venom and membranes', (.22, .64, .015), .32, 1.15)
+bright = acid
+sac = acid
 parts = []
 
 

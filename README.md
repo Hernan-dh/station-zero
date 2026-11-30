@@ -61,10 +61,12 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 - `scripts/terrain_style.gd` — terrain seeds, clearing/obstacle tuning, terrain
   colours, material settings and decoration counts used by the generators.
 - `scripts/economy.gd` — construction materials and the outpost power grid.
-  Solar arrays generate energy, powered equipment draws it, and a buffer sheds
-  lower-priority loads when demand outruns generation. The HUD shows materials,
-  stored energy, grid output and draw. Starting materials are deliberately
-  generous enough to establish an initial defensive perimeter.
+  Solar arrays generate energy, powered equipment draws it, and a buffer covers
+  a temporary shortfall. Once the buffer is empty, lower-priority loads are shed
+  and the buffer is not recharged until the grid can sustain the load again, so
+  allocation cannot oscillate between all-on and shedding. The HUD shows
+  materials, stored energy, grid output and draw. Starting materials are
+  deliberately generous enough to establish an initial defensive perimeter.
 - `scripts/build_manager.gd` — runtime construction orchestration: mode state,
   input, economy integration, demolition and UI signals. The blueprint catalog
   lives in `scripts/build_catalog.gd`, oriented-footprint validation and
@@ -80,20 +82,24 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   preparation phase counts down between waves, then a progressively stronger
   composition of Mire Brutes and Storm Mantises spawns at dynamic points around
   the perimeter. Active enemies are tracked independently of their spawn
-  markers; clearing the wave pays construction materials and starts the next
-  preparation phase. Losing the Habitat ends the run and the HUD offers a
-  restart. `scripts/ui/survival_hud.gd` shows Habitat integrity, the current
-  wave, remaining hostiles and the next-wave countdown.
-- `scripts/components/battlefield_navigation.gd` — runtime navigation grid over
-  the whole battlefield. The terrain height field is sampled on a coarse grid in
-  frame-sized chunks so startup never performs a single synchronous physics
-  stall; the baked heights are then reused by every route. It subtracts
-  building and fortification collision, tracks walkable regions and only rebuilds
-  connectivity when an obstacle actually changes the walkable topology. Routes
+  markers; fallback lanes are discovered through the `enemy_approaches` group,
+  not by scene node names. Clearing the wave pays construction materials and
+  starts the next preparation phase. Losing the Habitat ends the run and the HUD
+  offers a restart. `scripts/ui/survival_hud.gd` shows Habitat integrity, the
+  current wave, remaining hostiles and the next-wave countdown.
+- `scripts/components/battlefield_navigation.gd` — runtime navigation facade
+  used by enemy locomotion and construction. Terrain sampling lives in
+  `navigation_terrain.gd`, obstacle occupancy and connected-component/routing
+  logic in `navigation_graph.gd`, and shared visible-bounds/collision helpers in
+  `scripts/geometry_utils.gd`. The terrain height field is sampled on a coarse
+  grid in frame-sized chunks so startup never performs a single synchronous
+  physics stall; the baked heights are reused by every route. Only an obstacle
+  change that actually alters walkable topology rebuilds connectivity. Routes
   either reach the habitat or point at the nearest reachable structure blocking
   the way, so layered defenses are attacked from the outside in. Add future
   buildings to the `display_name` contract or to the `navigation_obstacles` /
-  `defenses` groups so they are included.
+  `defenses` groups so they are included; scene roots that must be ignored use
+  the `navigation_ignore` group instead of a hardcoded name list.
 - `scripts/components/structure_health.gd` and
   `scripts/components/damageable_structure.gd` — reusable health, damage and
   destruction for buildings, fortifications and the Habitat. Destroyed
@@ -147,7 +153,8 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   shared panel/button/slider/progress setup, including the construction preview
   palette. The selection and control panels share the same width. The outpost
   interface binds equipment panels through one type registry instead of
-  per-building wiring.
+  per-building wiring, and blueprint readouts are generated from their numeric
+  cost/power/storage fields so text cannot drift from balance data.
 - `scripts/metadata.gd` — the selection/content metadata contract (`display_name`,
   `selection_ignore`, `attachment_path`, `occupied`, `entrance`, etc.) plus a
   validation pass that reports malformed metadata instead of silently hiding it.

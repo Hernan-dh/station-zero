@@ -6,7 +6,7 @@ extends RefCounted
 ## whether it is an allied construct, an enemy creature or an outpost turret.
 
 const Faction = preload("res://scripts/components/combat_faction.gd")
-const Metadata = preload("res://scripts/metadata.gd")
+const Geometry = preload("res://scripts/geometry_utils.gd")
 const StructureHealthScript = preload("res://scripts/components/structure_health.gd")
 const DamageableStructureScript = preload("res://scripts/components/damageable_structure.gd")
 
@@ -67,16 +67,7 @@ static func is_structure(node: Node) -> bool:
 	return node != null and is_instance_valid(node) and node.is_in_group(STRUCTURE_GROUP)
 
 static func structure_distance(structure: Node3D, world: Vector3) -> float:
-	if structure == null or not is_instance_valid(structure):
-		return INF
-	var box := _node_aabb(structure)
-	if box.size.x <= 0.0 and box.size.z <= 0.0:
-		return Vector2(structure.global_position.x - world.x, structure.global_position.z - world.z).length()
-	var point := Vector2(world.x, world.z)
-	var low := Vector2(box.position.x, box.position.z)
-	var high := Vector2(box.end.x, box.end.z)
-	var closest := Vector2(clampf(point.x, low.x, high.x), clampf(point.y, low.y, high.y))
-	return point.distance_to(closest)
+	return Geometry.structure_distance(structure, world)
 
 ## Every actor or structure that can be considered as a target. Structures are
 ## opt-in so unit-only effects (like the Mire Brute's vapor) stay harmless to
@@ -172,11 +163,25 @@ static func apply_damage(target: Node, amount: float, source: Node = null) -> fl
 		return 0.0
 	if not target.has_method("take_damage"):
 		return 0.0
+	var before := _health_of(target)
+	var result: Variant
 	if target.has_method("get_faction") or target.get_script() == null:
-		target.call("take_damage", amount, source)
+		result = target.call("take_damage", amount, source)
 	else:
-		target.call("take_damage", amount)
+		result = target.call("take_damage", amount)
+	if result is float or result is int:
+		return maxf(0.0, float(result))
+	# Structure health exposes the remaining health rather than a return value;
+	# the actual drop also accounts for shield absorption and rejection.
+	var after := _health_of(target)
+	if not is_nan(before) and not is_nan(after):
+		return maxf(0.0, before - after)
 	return amount
+
+static func _health_of(target: Node) -> float:
+	if target != null and is_instance_valid(target) and target.has_method("get_health"):
+		return maxf(0.0, float(target.call("get_health")))
+	return NAN
 
 ## Navigation can identify an obstacle that is not yet damageable. Add the
 ## standard structure health contract once, so objective attacks always have a
@@ -212,41 +217,10 @@ static func _collect_group(tree: SceneTree, group: StringName, found: Array[Node
 static func _sight_exclusions(source: Node3D, target: Node3D) -> Array[RID]:
 	var excluded: Array[RID] = []
 	var seen := {}
-	_collect_collision_rids(source, excluded, seen)
-	_collect_collision_rids(target, excluded, seen)
+	Geometry.collect_collision_rids(source, excluded, seen)
+	Geometry.collect_collision_rids(target, excluded, seen)
 	if source.is_inside_tree():
 		for node in source.get_tree().get_nodes_in_group(UNIT_GROUP):
 			if node is Node3D:
-				_collect_collision_rids(node, excluded, seen)
+				Geometry.collect_collision_rids(node, excluded, seen)
 	return excluded
-
-static func _node_aabb(node: Node3D) -> AABB:
-	var result := AABB()
-	var found := false
-	for mesh in node.find_children("*", "MeshInstance3D", true, false):
-		var instance := mesh as MeshInstance3D
-		if instance.mesh == null or not instance.visible or Metadata.selection_ignored(instance):
-			continue
-		var bounds := instance.global_transform * instance.mesh.get_aabb()
-		if not found:
-			result = bounds
-			found = true
-		else:
-			result = result.merge(bounds)
-	if node is MeshInstance3D and not found:
-		var instance := node as MeshInstance3D
-		if instance.mesh != null:
-			result = instance.global_transform * instance.mesh.get_aabb()
-	return result
-
-static func _collect_collision_rids(root: Node, into: Array[RID], seen: Dictionary) -> void:
-	if root is CollisionObject3D:
-		var root_rid := (root as CollisionObject3D).get_rid()
-		if not seen.has(root_rid):
-			seen[root_rid] = true
-			into.append(root_rid)
-	for child in root.find_children("*", "CollisionObject3D", true, false):
-		var child_rid := (child as CollisionObject3D).get_rid()
-		if not seen.has(child_rid):
-			seen[child_rid] = true
-			into.append(child_rid)

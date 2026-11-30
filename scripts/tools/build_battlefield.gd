@@ -36,6 +36,7 @@ func _initialize() -> void:
 func build_battlefield() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Battlefield"
+	root.add_to_group("navigation_ignore", true)
 	var lanes := Node3D.new()
 	lanes.name = "AttackLanes"
 	attach(root, lanes, "AttackLanes")

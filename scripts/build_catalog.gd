@@ -24,7 +24,7 @@ const BLUEPRINTS := [
 		"energy_use": 4.0,
 		"energy_generation": 0.0,
 		"defense": true,
-		"detail": "Automatic arc turret. Draws 4 power; Navigation Beacon extends its range.",
+		"detail": "Automatic arc turret.{power} Navigation Beacon extends its range.",
 	},
 	{
 		"id": "shield",
@@ -35,7 +35,7 @@ const BLUEPRINTS := [
 		"energy_use": 6.0,
 		"energy_generation": 0.0,
 		"defense": true,
-		"detail": "Absorbs damage aimed at nearby allied structures. Draws 6 power.",
+		"detail": "Absorbs damage aimed at nearby allied structures.{power}",
 	},
 	{
 		"id": "solar",
@@ -46,7 +46,7 @@ const BLUEPRINTS := [
 		"energy_use": 0.0,
 		"energy_generation": 18.0,
 		"defense": false,
-		"detail": "Generates 18 power for the outpost grid.",
+		"detail": "Solar array.{power}",
 	},
 	{
 		"id": "beacon",
@@ -57,7 +57,7 @@ const BLUEPRINTS := [
 		"energy_use": 2.0,
 		"energy_generation": 0.0,
 		"defense": false,
-		"detail": "Detects nearby hostiles and extends Arc Launcher range. Draws 2 power.",
+		"detail": "Detects nearby hostiles and extends Arc Launcher range.{power}",
 	},
 	{
 		"id": "comms",
@@ -68,7 +68,7 @@ const BLUEPRINTS := [
 		"energy_use": 2.0,
 		"energy_generation": 0.0,
 		"defense": false,
-		"detail": "Provides advance wave intel. Draws 2 power; Antennas extend coverage.",
+		"detail": "Provides advance wave intel.{power} Antennas extend coverage.",
 	},
 	{
 		"id": "antenna",
@@ -79,7 +79,7 @@ const BLUEPRINTS := [
 		"energy_use": 1.5,
 		"energy_generation": 0.0,
 		"defense": false,
-		"detail": "Extends Communications Array coverage by one wave. Draws 1.5 power.",
+		"detail": "Extends Communications Array coverage by one wave.{power}",
 	},
 	{
 		"id": "relay",
@@ -90,7 +90,7 @@ const BLUEPRINTS := [
 		"energy_use": 3.0,
 		"energy_generation": 0.0,
 		"defense": false,
-		"detail": "Accelerates nearby structure cooldowns. Draws 3 power.",
+		"detail": "Accelerates nearby structure cooldowns.{power}",
 	},
 	{
 		"id": "sunfall",
@@ -101,7 +101,7 @@ const BLUEPRINTS := [
 		"energy_use": 8.0,
 		"energy_generation": 0.0,
 		"defense": true,
-		"detail": "Calls an orbital area strike on the densest hostile cluster. Draws 8 power.",
+		"detail": "Calls an orbital area strike on the densest hostile cluster.{power}",
 	},
 	{
 		"id": "portal",
@@ -112,7 +112,7 @@ const BLUEPRINTS := [
 		"energy_use": 5.0,
 		"energy_generation": 0.0,
 		"defense": false,
-		"detail": "Summons allied aether constructs during combat. Draws 5 power.",
+		"detail": "Summons allied aether constructs during combat.{power}",
 	},
 	{
 		"id": "crate",
@@ -122,11 +122,33 @@ const BLUEPRINTS := [
 		"cost": 50,
 		"energy_use": 0.0,
 		"energy_generation": 0.0,
+		"stored_capacity": 400.0,
 		"defense": false,
-		"detail": "Raises construction-material storage capacity by 400 while it stands.",
+		"detail": "Raises construction-material storage capacity by {capacity} while it stands.",
 	},
 ]
 
 
 static func definitions() -> Array:
-	return BLUEPRINTS
+	var result: Array = []
+	for blueprint in BLUEPRINTS:
+		var resolved: Dictionary = blueprint.duplicate()
+		resolved["detail"] = describe(blueprint)
+		result.append(resolved)
+	return result
+
+
+## Full readout built from the numeric fields, so a balance edit cannot leave
+## the description quoting a stale power draw, generation or storage value.
+static func describe(blueprint: Dictionary) -> String:
+	var text := str(blueprint.get("detail", ""))
+	var draw := float(blueprint.get("energy_use", 0.0))
+	var generation := float(blueprint.get("energy_generation", 0.0))
+	var power := ""
+	if draw > 0.0:
+		power = " Draws %d power." % roundi(draw)
+	elif generation > 0.0:
+		power = " Generates %d power." % roundi(generation)
+	text = text.replace("{power}", power)
+	text = text.replace("{capacity}", str(roundi(float(blueprint.get("stored_capacity", 0.0)))))
+	return text

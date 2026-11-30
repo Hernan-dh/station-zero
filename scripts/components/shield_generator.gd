@@ -132,7 +132,7 @@ func status_text() -> String:
 	if not grid_powered: return "NO GRID POWER • FIELD DOWN"
 	if overloaded:
 		if _recharge_wait > 0: return "OVERLOAD • RESTART IN %.1f s" % _recharge_wait
-		return "REBUILDING • RESTORES AT 25%"
+		return "REBUILDING • RESTORES AT %d%%" % roundi(ComponentStyle.SHIELD_RESTORE_FRACTION * 100.0)
 	if _recharge_wait > 0: return "HOLDING • RECHARGE IN %.1f s" % _recharge_wait
 	if charge < capacity: return "FIELD ONLINE • RECHARGING"
 	return "FIELD ONLINE • FULL CHARGE"

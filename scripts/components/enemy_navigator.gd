@@ -268,7 +268,7 @@ func _attack_range() -> float:
 		return maxf(0.0, float(_actor.get("attack_range")))
 	return 2.8
 
-func _is_target_available(target: Node3D) -> bool:
+func _is_target_available(target) -> bool:
 	if target == null or not is_instance_valid(target) or not target.is_inside_tree():
 		return false
 	if target.has_method("is_alive"):

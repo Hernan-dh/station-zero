@@ -4,6 +4,7 @@ extends PanelContainer
 ## placement feedback and demolition controls.
 
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+const BuildCatalog = preload("res://scripts/build_catalog.gd")
 
 const PANEL_TOP := 266.0
 const PANEL_HEIGHT := 556.0
@@ -106,7 +107,7 @@ func _on_blueprint_changed(blueprint_id: String) -> void:
 		_detail.text = ""
 	else:
 		var blueprint: Dictionary = _build_manager.call("get_blueprint", blueprint_id)
-		_detail.text = str(blueprint.get("detail", ""))
+		_detail.text = BuildCatalog.describe(blueprint)
 	_sync()
 
 func _on_demolition_changed(active: bool) -> void:
@@ -132,7 +133,7 @@ func _base_detail() -> String:
 	if active.is_empty():
 		return ""
 	var blueprint: Dictionary = _build_manager.call("get_blueprint", active)
-	return str(blueprint.get("detail", ""))
+	return BuildCatalog.describe(blueprint)
 
 func _sync() -> void:
 	if _build_manager == null or _economy == null:
@@ -166,4 +167,4 @@ func _button_text(blueprint: Dictionary) -> String:
 	return "%s   %d MAT%s" % [str(blueprint.name).to_upper(), int(blueprint.cost), power]
 
 func _tooltip(blueprint: Dictionary) -> String:
-	return "%s  ·  %d materials\n%s" % [str(blueprint.name), int(blueprint.cost), str(blueprint.detail)]
+	return "%s  ·  %d materials\n%s" % [str(blueprint.name), int(blueprint.cost), BuildCatalog.describe(blueprint)]

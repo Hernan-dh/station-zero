@@ -18,6 +18,7 @@ const Metadata = preload("res://scripts/metadata.gd")
 
 const ROTATION_STEP := PI / 12.0
 const DEMOLITION_REFUND := 0.5
+const PREVIEW_INTERVAL := 0.1
 
 @export var camera: Camera3D
 @export var selection_ui: Node
@@ -38,6 +39,9 @@ var _yaw := 0.0
 var _manual_rotation := false
 var _last_feedback := ""
 var _last_feedback_valid := false
+var _preview_timer := 0.0
+var _last_pointer := Vector2.INF
+var _preview_dirty := true
 var _placement: Placement
 var _preview: Preview
 
@@ -99,6 +103,8 @@ func select_blueprint(blueprint_id: String) -> void:
 	_preview.visible = true
 	_last_feedback = ""
 	_last_feedback_valid = false
+	_preview_dirty = true
+	_preview_timer = 0.0
 	blueprint_changed.emit(_active_id)
 
 func cancel_placement() -> void:
@@ -137,6 +143,8 @@ func rotate_placement(steps: int) -> void:
 	_yaw = wrapf(_yaw + float(steps) * ROTATION_STEP, -PI, PI)
 	if is_instance_valid(_preview):
 		_preview.rotation.y = _yaw
+		_preview_dirty = true
+		_preview_timer = 0.0
 		_emit_feedback("READY • ROTATION %03d°" % roundi(fposmod(rad_to_deg(_yaw), 360.0)), true)
 
 func rotate_left() -> void:
@@ -163,10 +171,16 @@ func handle_selection(screen_position: Vector2) -> bool:
 ## Validates an oriented footprint against terrain and surrounding obstacles.
 ## Returns a dictionary with valid, reason, ground and yaw.
 func evaluate_placement(blueprint_id: String, world_position: Vector3, yaw := INF) -> Dictionary:
+	return _evaluate(blueprint_id, world_position, yaw, false)
+
+func _evaluate_preview(blueprint_id: String, world_position: Vector3, yaw: float) -> Dictionary:
+	return _evaluate(blueprint_id, world_position, yaw, true)
+
+func _evaluate(blueprint_id: String, world_position: Vector3, yaw: Variant, use_cache: bool) -> Dictionary:
 	if not _by_id.has(blueprint_id):
 		return {"valid": false, "reason": "UNKNOWN BLUEPRINT", "ground": world_position.y, "yaw": 0.0}
-	var placement_yaw := _placement_yaw(world_position) if is_inf(yaw) else yaw
-	return _placement.evaluate(_footprints[blueprint_id], world_position, placement_yaw)
+	var placement_yaw := _placement_yaw(world_position) if is_inf(yaw) else float(yaw)
+	return _placement.evaluate(_footprints[blueprint_id], world_position, placement_yaw, use_cache)
 
 func can_place_at(blueprint_id: String, world_position: Vector3, yaw := INF) -> bool:
 	return bool(evaluate_placement(blueprint_id, world_position, yaw).valid)
@@ -195,6 +209,8 @@ func build_at(blueprint_id: String, world_position: Vector3, yaw := INF) -> Node
 		structure.add_to_group("defenses")
 	structure.set("energy_use", blueprint.energy_use)
 	structure.set("energy_generation", blueprint.energy_generation)
+	if blueprint.has("stored_capacity"):
+		structure.set("stored_capacity", blueprint.stored_capacity)
 	Placement.add_collider(structure, _bounds[blueprint_id], _footprints[blueprint_id])
 	var ground := float(placement.ground)
 	var base_offset := float(_footprints[blueprint_id].base_offset)
@@ -266,10 +282,16 @@ func _set_demolishing(active: bool) -> void:
 	_demolishing = active
 	demolition_changed.emit(_demolishing)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _active_id.is_empty() or camera == null:
 		return
+	_preview_timer -= delta
 	var screen_position := get_viewport().get_mouse_position()
+	if screen_position == _last_pointer and not _preview_dirty and _preview_timer > 0.0:
+		return
+	_last_pointer = screen_position
+	_preview_dirty = false
+	_preview_timer = PREVIEW_INTERVAL
 	var hit := _placement.raycast_terrain(camera, screen_position)
 	_preview.visible = not hit.is_empty()
 	if hit.is_empty():
@@ -280,7 +302,7 @@ func _process(_delta: float) -> void:
 	var yaw := _placement_yaw(_last_hit)
 	if not _manual_rotation:
 		_yaw = yaw
-	var placement := evaluate_placement(_active_id, _last_hit, yaw)
+	var placement := _evaluate_preview(_active_id, _last_hit, yaw)
 	_last_valid = bool(placement.valid)
 	var ground := float(placement.ground)
 	var base_offset := float(_footprints[_active_id].base_offset)

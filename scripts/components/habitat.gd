@@ -10,6 +10,7 @@ const GROUP := &"habitat"
 const ECONOMY_GROUP := &"economy"
 
 @export var repair_cost_per_health := 0.4
+@export_range(0.01, 1.0) var repair_fraction := 0.25
 
 var _last_state := {}
 
@@ -29,6 +30,10 @@ func missing_health() -> float:
 
 func repair_cost_for(amount: float) -> int:
 	return ceili(maxf(0.0, amount) * maxf(0.0, repair_cost_per_health))
+
+## Integrity restored by one repair action, before clamping to missing health.
+func repair_amount() -> float:
+	return max_health * clampf(repair_fraction, 0.01, 1.0)
 
 ## Spends materials to restore integrity. Returns the health actually restored.
 func repair(amount: float) -> float:

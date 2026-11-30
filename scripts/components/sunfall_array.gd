@@ -8,6 +8,7 @@ signal orbital_strike(target: Vector3, hits: int)
 const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
 const TargetQuery = preload("res://scripts/components/combat_targeting.gd")
+const Geometry = preload("res://scripts/geometry_utils.gd")
 const GROUP := &"sunfall_arrays"
 
 @export var starts_enabled := true
@@ -17,6 +18,7 @@ const GROUP := &"sunfall_arrays"
 @export var beam_damage := 140.0
 @export var auto_target := true
 const DISCHARGE_SECONDS := 1.2
+const TARGET_SCAN_MS := 200
 var enabled := true
 var charge := 1.0
 var discharge := 0.0
@@ -26,6 +28,8 @@ var _last_hits := 0
 var _strike_point := Vector3.ZERO
 var _energy: StandardMaterial3D
 var _core_rest_y := 0.0
+var _target_count := 0
+var _target_scanned_at := -100000
 
 func _enter_tree() -> void:
 	super._enter_tree()
@@ -67,17 +71,23 @@ func effective_recharge_seconds() -> float:
 		return recharge_seconds
 	return recharge_seconds * SupportNetwork.cooldown_scale(get_tree(), global_position)
 
+## Cached target count for status readouts and state snapshots. The live
+## contacts list is still available for choosing a strike.
+func _refresh_target_count(force := false) -> int:
+	var now := Time.get_ticks_msec()
+	if force or now - _target_scanned_at >= TARGET_SCAN_MS:
+		_target_count = contacts_in_range().size()
+		_target_scanned_at = now
+	return _target_count
+
 func contacts_in_range() -> Array[Node3D]:
 	var contacts: Array[Node3D] = []
 	if not is_inside_tree():
 		return contacts
 	for node in TargetQuery.hostile_candidates(self):
-		if _flat_distance(global_position, node.global_position) <= attack_range:
+		if Geometry.flat_distance(global_position, node.global_position) <= attack_range:
 			contacts.append(node)
 	return contacts
-
-func _flat_distance(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
 
 ## Picks the biggest cluster of hostiles and returns its centroid and members.
 func _best_strike() -> Dictionary:
@@ -91,13 +101,13 @@ func _best_strike() -> Dictionary:
 		var members: Array[Node3D] = []
 		var center := Vector3.ZERO
 		for candidate in contacts:
-			if _flat_distance(anchor.global_position, candidate.global_position) <= effect_radius:
+			if Geometry.flat_distance(anchor.global_position, candidate.global_position) <= effect_radius:
 				members.append(candidate)
 				center += candidate.global_position
 		if members.is_empty():
 			continue
 		center /= float(members.size())
-		var score := members.size() * 1000 - int(_flat_distance(global_position, center))
+		var score := members.size() * 1000 - int(Geometry.flat_distance(global_position, center))
 		if score > best_score:
 			best_score = score
 			best_center = center
@@ -113,7 +123,7 @@ func fire_beam() -> void:
 		for target in strike.members:
 			if not is_instance_valid(target):
 				continue
-			var distance := _flat_distance(_strike_point, (target as Node3D).global_position)
+			var distance := Geometry.flat_distance(_strike_point, (target as Node3D).global_position)
 			var falloff := lerpf(1.0, 0.5, clampf(distance / maxf(effect_radius, 0.01), 0.0, 1.0))
 			if TargetQuery.apply_damage(target, beam_damage * falloff, self) > 0.0:
 				_last_hits += 1
@@ -132,7 +142,7 @@ func status_text() -> String:
 	if not grid_powered: return "NO GRID POWER • ARRAY OFFLINE"
 	if discharge > 0.0: return "ORBITAL BEAM DISCHARGING • %d HIT%s" % [_last_hits, "" if _last_hits == 1 else "S"]
 	if charge < 1.0: return "ACCUMULATING SOLAR FLUX • %d%%" % roundi(charge * 100.0)
-	var contacts := contacts_in_range().size()
+	var contacts := _refresh_target_count()
 	if contacts > 0:
 		return "SOLAR CORE READY • %d CONTACTS IN RANGE" % contacts
 	return "SOLAR CORE STABLE • NO TARGETS"
@@ -158,7 +168,7 @@ func _publish_state(force := false) -> void:
 		"enabled": enabled,
 		"discharging": discharge > 0.0,
 		"hits": _last_hits,
-		"targets": contacts_in_range().size(),
+		"targets": _refresh_target_count(),
 	}
 	if force or snapshot != _last_state:
 		_last_state = snapshot

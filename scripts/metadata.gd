@@ -15,6 +15,7 @@ const MERGE_PROTECTED := &"merge_protected"
 const PICKING_MOVING := &"picking_moving"
 const PICKING_TERRAIN := &"picking_terrain"
 const PICKING_CONCAVE := &"picking_concave"
+const NAVIGATION_IGNORE := &"navigation_ignore"
 
 static func display_name(node: Node) -> String:
 	var value: Variant = node.get_meta(DISPLAY_NAME, "")

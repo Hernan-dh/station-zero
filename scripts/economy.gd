@@ -11,6 +11,7 @@ signal changed
 const POWER_GROUP := &"power_grid"
 const ECONOMY_GROUP := &"economy"
 const STORAGE_GROUP := &"material_storage"
+const ENERGY_EPSILON := 0.001
 
 @export var starting_materials := 1200.0
 @export var base_material_capacity := 2000.0
@@ -130,13 +131,18 @@ func _update_grid(delta: float) -> void:
 	requested.sort_custom(func(a: Node, b: Node) -> bool:
 		return float(a.get_power_priority()) > float(b.get_power_priority()))
 
+	var deficit := total_demand > generation + 0.0001
+	var reserve_available := energy > ENERGY_EPSILON
 	var active: Dictionary = {}
-	var reserve_available := energy > 0.001
-	if total_demand <= generation or reserve_available:
-		# Either the grid covers the load or the buffer covers the shortfall.
+	if not deficit or reserve_available:
+		# The grid covers the load, or the buffer covers the shortfall.
 		for node in requested:
 			active[node] = true
 	else:
+		# The buffer is empty, so shed by priority. While shed, the buffer is
+		# deliberately not recharged by any leftover generation: otherwise a
+		# few frames of surplus would flip the whole grid back on and the
+		# allocation would oscillate between all-on and shedding forever.
 		var budget := generation
 		for node in requested:
 			var need := maxf(0.0, float(node.energy_demand()))
@@ -149,7 +155,6 @@ func _update_grid(delta: float) -> void:
 			_allocated += maxf(0.0, float(node.energy_demand()))
 
 	var was_shortage := _shortage
-	_shortage = total_demand > generation and energy <= 0.001
 	for node in consumers:
 		var wanted := requested.has(node)
 		var powered := bool(active.get(node, false))
@@ -158,12 +163,15 @@ func _update_grid(delta: float) -> void:
 			powered = true
 		if node.has_method("set_grid_power"):
 			node.set_grid_power(powered)
-	if _shortage != was_shortage:
-		_publish(true)
 
 	if delta > 0.0:
 		var net := generation - _allocated
+		if deficit and not reserve_available:
+			net = 0.0
 		energy = clampf(energy + net * delta, 0.0, energy_capacity)
+	_shortage = deficit and energy <= ENERGY_EPSILON
+	if _shortage != was_shortage:
+		_publish(true)
 
 func _publish(force := false) -> void:
 	var snapshot := {

@@ -9,6 +9,7 @@ const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
 const TargetQuery = preload("res://scripts/components/combat_targeting.gd")
 const GROUP := &"navigation_beacons"
+const CONTACT_SCAN_MS := 250
 
 @export_range(2.0, 120.0) var detection_radius := 38.0
 @export_range(0.0, 2.0) var tracking_range_bonus := 0.35
@@ -18,6 +19,8 @@ var _time := 0.0
 var _last_state := {}
 var _materials: Array[StandardMaterial3D] = []
 var _halos: Array[MeshInstance3D] = []
+var _contacts: Array[Node3D] = []
+var _contacts_scanned_at := -100000
 @onready var _crystal: Node3D = $Model/Crystal
 @onready var _crystal_rest_height: float = _crystal.position.y
 
@@ -39,6 +42,7 @@ func _ready() -> void:
 
 func set_enabled(enabled: bool) -> void:
 	_enabled = enabled
+	_contacts_scanned_at = -100000
 	_apply_power_state()
 	_publish_state(true)
 
@@ -54,15 +58,24 @@ func is_active() -> bool:
 func detects_point(world_position: Vector3) -> bool:
 	return is_active() and global_position.distance_squared_to(world_position) <= detection_radius * detection_radius
 
-## Detected hostile actors currently inside the beacon's detection radius.
+## Detected hostile actors inside the beacon's radius. The expensive group
+## scan is cached briefly so the HUD, status text and state snapshot share one
+## scan instead of rescanning every frame.
 func get_detected_contacts() -> Array[Node3D]:
-	var contacts: Array[Node3D] = []
+	var result: Array[Node3D] = []
 	if not is_active() or not is_inside_tree():
-		return contacts
-	for node in TargetQuery.hostile_candidates(self):
-		if detects_point(node.global_position):
-			contacts.append(node)
-	return contacts
+		return result
+	var now := Time.get_ticks_msec()
+	if now - _contacts_scanned_at >= CONTACT_SCAN_MS:
+		_contacts.clear()
+		for node in TargetQuery.hostile_candidates(self):
+			if detects_point(node.global_position):
+				_contacts.append(node)
+		_contacts_scanned_at = now
+	for contact in _contacts:
+		if is_instance_valid(contact):
+			result.append(contact)
+	return result
 
 func nearest_contact_distance() -> float:
 	var nearest := INF
@@ -81,6 +94,7 @@ func status_text() -> String:
 	return "SCANNING • NO CONTACTS"
 
 func _on_grid_power_changed(_available: bool) -> void:
+	_contacts_scanned_at = -100000
 	_apply_power_state()
 	_publish_state(true)
 

@@ -118,6 +118,12 @@ func _on_structure_built(target: Node3D) -> void:
 	_bind_target(target)
 
 func _bind_scene_controls() -> void:
+	# Explicit scene exports bind the preplaced equipment; the group pass below
+	# remains the fallback and also catches structures created at runtime.
+	for node in [beacon, communications_array, arc_launcher, shield_generator,
+			portal_gate, aether_relay, sunfall_array]:
+		if node is Node3D:
+			_bind_target(node as Node3D)
 	var groups := [
 		&"navigation_beacons", &"communications_arrays", &"comms_antennas",
 		&"solar_arrays", &"material_storage", &"fortifications", &"habitat",

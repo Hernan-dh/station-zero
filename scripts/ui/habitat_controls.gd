@@ -23,7 +23,7 @@ func bind(habitat: Habitat) -> void:
 	InterfaceStyle.bind_state(habitat.state_changed, _sync)
 
 func _repair() -> void:
-	_habitat.repair(_habitat.max_health * 0.25)
+	_habitat.repair(_habitat.repair_amount())
 	_sync()
 
 func _sync() -> void:
@@ -32,9 +32,9 @@ func _sync() -> void:
 	_status.text = _habitat.status_text()
 	_integrity.text = "INTEGRITY   %d / %d" % [roundi(_habitat.health), roundi(_habitat.max_health)]
 	_bar.value = _habitat.health
-	var amount := _habitat.max_health * 0.25
+	var amount := _habitat.repair_amount()
 	var cost := _habitat.repair_cost_for(minf(amount, _habitat.missing_health()))
-	_repair_button.text = "REPAIR 25%%   /   %d MATERIALS" % cost
+	_repair_button.text = "REPAIR %d%%   /   %d MATERIALS" % [roundi(_habitat.repair_fraction * 100.0), cost]
 	var economy := get_tree().get_first_node_in_group(ECONOMY_GROUP)
 	var affordable := economy == null or bool(economy.call("can_afford", float(cost)))
 	_repair_button.disabled = _habitat.missing_health() <= 0.0 or not affordable

@@ -37,13 +37,13 @@
 [node name="StationZero" type="Node3D"]
 script = ExtResource("1")
 
-[node name="CameraControls" parent="." instance=ExtResource("2_camera")]
+[node name="CameraControls" parent="." groups=["navigation_ignore"] instance=ExtResource("2_camera")]
 yaw = 0.15
 pitch = 0.85
 zoom = 148.0
 camera_target = Vector3(0, 0.7, 0.0)
 
-[node name="SelectionUI" parent="." node_paths=PackedStringArray("camera", "selection_root") instance=ExtResource("3_selection")]
+[node name="SelectionUI" parent="." groups=["navigation_ignore"] node_paths=PackedStringArray("camera", "selection_root") instance=ExtResource("3_selection")]
 camera = NodePath("../CameraControls")
 selection_root = NodePath("..")
 picking_geometry = ExtResource("20_picking")
@@ -67,7 +67,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.22, -4)
 [node name="CommunicationsArray" parent="." instance=ExtResource("5_array")]
 transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, -8, 0.2, -4.7)
 
-[node name="OutpostInterface" type="CanvasLayer" parent="." node_paths=PackedStringArray("selection_ui", "beacon", "communications_array", "arc_launcher", "shield_generator", "portal_gate", "aether_relay", "sunfall_array", "economy", "build_manager", "wave_director")]
+[node name="OutpostInterface" type="CanvasLayer" parent="." groups=["navigation_ignore"] node_paths=PackedStringArray("selection_ui", "beacon", "communications_array", "arc_launcher", "shield_generator", "portal_gate", "aether_relay", "sunfall_array", "economy", "build_manager", "wave_director")]
 script = ExtResource("6_interface")
 selection_ui = NodePath("../SelectionUI")
 beacon = NodePath("../NavigationBeacon")
@@ -81,9 +81,9 @@ economy = NodePath("../Economy")
 build_manager = NodePath("../BuildManager")
 wave_director = NodePath("../Battlefield/WaveDirector")
 
-[node name="OutpostEnvironment" parent="." instance=ExtResource("7_environment")]
+[node name="OutpostEnvironment" parent="." groups=["navigation_ignore"] instance=ExtResource("7_environment")]
 
-[node name="MoonSurface" parent="." instance=ExtResource("8_moon")]
+[node name="MoonSurface" parent="." groups=["navigation_ignore"] instance=ExtResource("8_moon")]
 
 [node name="Habitat" parent="." groups=["habitat"] instance=ExtResource("9_habitat")]
 
@@ -178,7 +178,7 @@ metadata/display_name = "Shield Generator — Northeast"
 transform = Transform3D(0.9887711, 0, 0.1494381, 0, 1, 0, -0.1494381, 0, 0.9887711, 0, 0.335681, 9)
 metadata/display_name = "Shield Generator — South Gate"
 
-[node name="Battlefield" parent="." instance=ExtResource("19_flanks")]
+[node name="Battlefield" parent="." groups=["navigation_ignore"] instance=ExtResource("19_flanks")]
 
 [node name="AetherRelay" parent="." instance=ExtResource("21_relay")]
 transform = Transform3D(0.8253356, 0, -0.5646425, 0, 1, 0, 0.5646425, 0, 0.8253356, 16, -0.286275, -8)

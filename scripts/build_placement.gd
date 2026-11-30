@@ -5,6 +5,7 @@ extends RefCounted
 
 const Layout = preload("res://scripts/world_layout.gd")
 const Metadata = preload("res://scripts/metadata.gd")
+const Geometry = preload("res://scripts/geometry_utils.gd")
 
 const PLACEMENT_MARGIN := 0.35
 const MAX_SLOPE := 0.5
@@ -14,8 +15,14 @@ const OBSTACLE_LAYER := 1 << 0
 const GROUND_RAY_TOP := 80.0
 const GROUND_RAY_BOTTOM := -40.0
 const MAX_RAY_PASSES := 12
+const TERRAIN_CACHE_STEP := 0.5
+const TERRAIN_CACHE_LIMIT := 2048
+const UNIT_CACHE_MS := 250
 
 var _manager: Node3D
+var _height_cache: Dictionary = {}
+var _unit_rids_cache: Array[RID] = []
+var _unit_rids_scanned_at := -100000
 
 func _init(manager: Node3D) -> void:
 	_manager = manager
@@ -23,7 +30,7 @@ func _init(manager: Node3D) -> void:
 static func bounds(scene: PackedScene) -> AABB:
 	var root := scene.instantiate() as Node3D
 	var parts: Array[AABB] = []
-	_collect_bounds(root, Transform3D.IDENTITY, parts, true)
+	Geometry.collect_visible_bounds(root, Transform3D.IDENTITY, parts, true)
 	var result := AABB()
 	if parts.is_empty():
 		result = AABB(Vector3(-0.5, 0, -0.5), Vector3.ONE)
@@ -42,7 +49,7 @@ static func footprint(box: AABB) -> Dictionary:
 
 ## Validates an oriented footprint against terrain and surrounding obstacles.
 ## Returns a dictionary with valid, reason, ground and yaw.
-func evaluate(footprint: Dictionary, world_position: Vector3, yaw: float) -> Dictionary:
+func evaluate(footprint: Dictionary, world_position: Vector3, yaw: float, use_cache := false) -> Dictionary:
 	var center: Vector2 = footprint.center
 	var half: Vector2 = footprint.half
 	var basis := Basis(Vector3.UP, yaw)
@@ -52,7 +59,7 @@ func evaluate(footprint: Dictionary, world_position: Vector3, yaw: float) -> Dic
 		var point := world_position + basis * Vector3(local.x, 0.0, local.y)
 		if Vector2(point.x, point.z).length() > Layout.BATTLEFIELD_RADIUS - 1.0:
 			return {"valid": false, "reason": "OUTSIDE BATTLEFIELD", "ground": world_position.y, "yaw": yaw}
-		var height := terrain_height_at(point.x, point.z)
+		var height := cached_terrain_height_at(point.x, point.z) if use_cache else terrain_height_at(point.x, point.z)
 		if is_nan(height):
 			return {"valid": false, "reason": "PLACEMENT OFF TERRAIN", "ground": world_position.y, "yaw": yaw}
 		heights.append(height)
@@ -84,7 +91,7 @@ func evaluate(footprint: Dictionary, world_position: Vector3, yaw: float) -> Dic
 	query.shape = shape
 	query.collision_mask = OBSTACLE_LAYER
 	query.collide_with_areas = false
-	query.exclude = unit_rids()
+	query.exclude = unit_rids(use_cache)
 	var offset := basis * Vector3(center.x, 0.0, center.y)
 	var query_center := world_position + offset + Vector3.UP * (ground + body_height * 0.5 + 0.05)
 	query.transform = Transform3D(basis, query_center)
@@ -136,6 +143,18 @@ func terrain_height_at(x: float, z: float) -> float:
 		return NAN
 	return float(hit.position.y)
 
+## Preview-only terrain lookup. Static ground is sampled on a small quantised
+## grid, so a moving ghost does not issue the same footprint rays every frame.
+func cached_terrain_height_at(x: float, z: float) -> float:
+	var key := Vector2i(roundi(x / TERRAIN_CACHE_STEP), roundi(z / TERRAIN_CACHE_STEP))
+	if _height_cache.has(key):
+		return float(_height_cache[key])
+	if _height_cache.size() >= TERRAIN_CACHE_LIMIT:
+		_height_cache.clear()
+	var height := terrain_height_at(float(key.x) * TERRAIN_CACHE_STEP, float(key.y) * TERRAIN_CACHE_STEP)
+	_height_cache[key] = height
+	return height
+
 func _cast_to_terrain(from: Vector3, to: Vector3) -> Dictionary:
 	var space := _manager.get_world_3d().direct_space_state
 	if space == null:
@@ -169,20 +188,23 @@ func _is_terrain_collider(node: Node) -> bool:
 		pending = pending.get_parent()
 	return false
 
-func unit_rids() -> Array[RID]:
+func unit_rids(use_cache := false) -> Array[RID]:
+	if use_cache:
+		var now := Time.get_ticks_msec()
+		if now - _unit_rids_scanned_at < UNIT_CACHE_MS:
+			return _unit_rids_cache
+		_unit_rids_scanned_at = now
 	var result: Array[RID] = []
-	if not _manager.is_inside_tree():
-		return result
-	var seen := {}
-	for group in [&"enemies", &"allies", &"combat_units", &"enemy_models"]:
-		for node in _manager.get_tree().get_nodes_in_group(group):
-			if not is_instance_valid(node) or node.is_queued_for_deletion() or seen.has(node.get_instance_id()):
-				continue
-			seen[node.get_instance_id()] = true
-			if node is CollisionObject3D:
-				result.append((node as CollisionObject3D).get_rid())
-			for child in node.find_children("*", "CollisionObject3D", true, false):
-				result.append((child as CollisionObject3D).get_rid())
+	if _manager.is_inside_tree():
+		var seen := {}
+		for group in [&"enemies", &"allies", &"combat_units", &"enemy_models"]:
+			for node in _manager.get_tree().get_nodes_in_group(group):
+				if not is_instance_valid(node) or node.is_queued_for_deletion() or seen.has(node.get_instance_id()):
+					continue
+				seen[node.get_instance_id()] = true
+				Geometry.collect_collision_rids(node, result, {})
+	if use_cache:
+		_unit_rids_cache = result
 	return result
 
 func _footprint_samples(center: Vector2, half: Vector2) -> Array[Vector2]:
@@ -206,14 +228,3 @@ func _blocking_name(hits: Array) -> String:
 				return Metadata.display_name(pending)
 			pending = pending.get_parent()
 	return ""
-
-static func _collect_bounds(node: Node, xform: Transform3D, parts: Array[AABB], visible: bool) -> void:
-	var local := xform
-	var shown := visible
-	if node is Node3D:
-		local = xform * (node as Node3D).transform
-		shown = shown and (node as Node3D).visible
-	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null and shown and not Metadata.selection_ignored(node):
-		parts.append(local * (node as MeshInstance3D).mesh.get_aabb())
-	for child in node.get_children():
-		_collect_bounds(child, local, parts, shown)
