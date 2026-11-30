@@ -28,5 +28,6 @@ and ancestry-based selection. Do not consolidate across articulated joints or
 fill openings with a whole-object bounding box. The portal's existing runtime
 aperture collider remains separate.
 
-The current bake replaces 256 per-mesh bodies and shapes with 87 bodies and 87
-shapes. The generated scene is compressed.
+The current bake replaces the per-mesh collision set with 138 terrain and
+outpost bodies and shapes. The generated scene is compressed. Terrain triangles
+are sectioned so the enlarged battlefield stays efficient to pick and ray-test.

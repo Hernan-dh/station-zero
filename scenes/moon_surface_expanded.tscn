@@ -1,112 +1,112 @@
 [gd_scene format=3]
 
-[ext_resource type="ArrayMesh" path="res://resources/moon/expanded_strata.res" id="1_wfe47"]
-[ext_resource type="Material" path="res://resources/moon/regolith_material.tres" id="2_i67fo"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/regolith_expanded.res" id="3_efbj7"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_stone.tres" id="4_0dohs"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_crystal.tres" id="21_8vdvw"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_terrace_0.tres" id="23_mktj3"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_00.res" id="24_2q4yk"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_terrace_1.tres" id="25_nisrb"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_01.res" id="26_lw6t1"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_seam.tres" id="27_waqfo"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_02.res" id="28_ljjaj"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_terrace_2.tres" id="29_22lr7"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_03.res" id="30_utdug"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_terrace_3.tres" id="31_2bxqp"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_04.res" id="32_81jyb"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_arch_1.tres" id="33_6ponk"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_05.res" id="34_frorn"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_arch_0.tres" id="35_dj87y"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_06.res" id="36_xqnob"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_07.res" id="37_0364k"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_08.res" id="38_0jb2i"]
-[ext_resource type="Material" path="res://resources/moon/materials/terrain_dark.tres" id="39_yywg5"]
-[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_09.res" id="40_tvrf6"]
+[ext_resource type="ArrayMesh" path="res://resources/scenes/moon_surface_expanded/mesh_00.res" id="1_5ll6i"]
+[ext_resource type="Material" path="res://resources/moon/regolith_material.tres" id="2_6hk78"]
+[ext_resource type="ArrayMesh" path="res://resources/scenes/moon_surface_expanded/mesh_01.res" id="3_gkejg"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_terrace_0.tres" id="4_mp2hy"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_00.res" id="5_j1bpr"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_terrace_1.tres" id="6_5auf7"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_01.res" id="7_yvr4s"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_seam.tres" id="8_a0vgq"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_02.res" id="9_pw7im"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_terrace_2.tres" id="10_ubcd8"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_03.res" id="11_oesa1"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_terrace_3.tres" id="12_md1ix"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_04.res" id="13_4ml0k"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_arch_1.tres" id="14_6y8ak"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_05.res" id="15_2ll2l"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_arch_0.tres" id="16_jkmxr"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_06.res" id="17_psl2h"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_stone.tres" id="18_ty6xu"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_07.res" id="19_l0mn3"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_crystal.tres" id="20_bk18i"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_08.res" id="21_oupnp"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_dark.tres" id="22_alwde"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_09.res" id="23_s3xrl"]
+[ext_resource type="Material" path="res://resources/materials/deck.tres" id="24_dqbm5"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_10.res" id="25_e7kuq"]
+[ext_resource type="Material" path="res://resources/moon/materials/terrain_amber.tres" id="26_xfrkq"]
+[ext_resource type="ArrayMesh" path="res://resources/moon/terrain_merged_11.res" id="27_8ju7f"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y0ncf"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2sx4a"]
 vertex_color_use_as_albedo = true
 roughness = 0.94
 
-[node name="MoonSurface" type="Node3D" unique_id=436746905]
+[node name="MoonSurface" type="Node3D" unique_id=660245794]
 metadata/picking_terrain = true
 
-[node name="ExposedShelfStrata" type="MeshInstance3D" parent="." unique_id=1862766]
-material_override = SubResource("StandardMaterial3D_y0ncf")
-mesh = ExtResource("1_wfe47")
+[node name="ExposedShelfStrata" type="MeshInstance3D" parent="." unique_id=1012888257]
+material_override = SubResource("StandardMaterial3D_2sx4a")
+mesh = ExtResource("1_5ll6i")
 
-[node name="FacetedRegolith" type="MeshInstance3D" parent="." unique_id=1453198727]
-material_override = ExtResource("2_i67fo")
-mesh = ExtResource("3_efbj7")
+[node name="FacetedRegolith" type="MeshInstance3D" parent="." unique_id=763855456]
+material_override = ExtResource("2_6hk78")
+mesh = ExtResource("3_gkejg")
 
-[node name="CrystalLight0" type="OmniLight3D" parent="." unique_id=598204433]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.5669018, 6)
+[node name="CrystalLight7" type="OmniLight3D" parent="." unique_id=1555859613]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 1.151811, 18)
 light_color = Color(0.0627451, 0.6509804, 0.7019608, 1)
 light_energy = 0.35
 omni_range = 4.2
 
-[node name="CrystalLight1" type="OmniLight3D" parent="." unique_id=191088711]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1.6121855, 7)
+[node name="CrystalLight12" type="OmniLight3D" parent="." unique_id=1106603351]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 3.681686, -52)
 light_color = Color(0.0627451, 0.6509804, 0.7019608, 1)
 light_energy = 0.35
 omni_range = 4.2
 
-[node name="CrystalLight2" type="OmniLight3D" parent="." unique_id=139299120]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 1.0312407, 20)
+[node name="CrystalLight13" type="OmniLight3D" parent="." unique_id=1072723974]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58, -0.81262964, -28)
 light_color = Color(0.0627451, 0.6509804, 0.7019608, 1)
 light_energy = 0.35
 omni_range = 4.2
 
-[node name="CrystalLight3" type="OmniLight3D" parent="." unique_id=1381944746]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 1.5364506, 21)
-light_color = Color(0.0627451, 0.6509804, 0.7019608, 1)
-light_energy = 0.35
-omni_range = 4.2
+[node name="OuterHighlands" type="Node3D" parent="." unique_id=1875209636]
 
-[node name="CrystalLight6" type="OmniLight3D" parent="." unique_id=929517183]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1.1493255, 24)
-light_color = Color(0.0627451, 0.6509804, 0.7019608, 1)
-light_energy = 0.35
-omni_range = 4.2
+[node name="MergedTerrain00" type="MeshInstance3D" parent="." unique_id=1931585452]
+material_override = ExtResource("4_mp2hy")
+mesh = ExtResource("5_j1bpr")
 
-[node name="OuterHighlands" type="Node3D" parent="." unique_id=2024859190]
+[node name="MergedTerrain01" type="MeshInstance3D" parent="." unique_id=1333053848]
+material_override = ExtResource("6_5auf7")
+mesh = ExtResource("7_yvr4s")
 
-[node name="MergedTerrain00" type="MeshInstance3D" parent="." unique_id=298426573]
-material_override = ExtResource("23_mktj3")
-mesh = ExtResource("24_2q4yk")
+[node name="MergedTerrain02" type="MeshInstance3D" parent="." unique_id=455840944]
+material_override = ExtResource("8_a0vgq")
+mesh = ExtResource("9_pw7im")
 
-[node name="MergedTerrain01" type="MeshInstance3D" parent="." unique_id=719613011]
-material_override = ExtResource("25_nisrb")
-mesh = ExtResource("26_lw6t1")
+[node name="MergedTerrain03" type="MeshInstance3D" parent="." unique_id=1051152447]
+material_override = ExtResource("10_ubcd8")
+mesh = ExtResource("11_oesa1")
 
-[node name="MergedTerrain02" type="MeshInstance3D" parent="." unique_id=105738812]
-material_override = ExtResource("27_waqfo")
-mesh = ExtResource("28_ljjaj")
+[node name="MergedTerrain04" type="MeshInstance3D" parent="." unique_id=1315353153]
+material_override = ExtResource("12_md1ix")
+mesh = ExtResource("13_4ml0k")
 
-[node name="MergedTerrain03" type="MeshInstance3D" parent="." unique_id=2053225063]
-material_override = ExtResource("29_22lr7")
-mesh = ExtResource("30_utdug")
+[node name="MergedTerrain05" type="MeshInstance3D" parent="." unique_id=388119933]
+material_override = ExtResource("14_6y8ak")
+mesh = ExtResource("15_2ll2l")
 
-[node name="MergedTerrain04" type="MeshInstance3D" parent="." unique_id=2035406487]
-material_override = ExtResource("31_2bxqp")
-mesh = ExtResource("32_81jyb")
+[node name="MergedTerrain06" type="MeshInstance3D" parent="." unique_id=843505831]
+material_override = ExtResource("16_jkmxr")
+mesh = ExtResource("17_psl2h")
 
-[node name="MergedTerrain05" type="MeshInstance3D" parent="." unique_id=952613064]
-material_override = ExtResource("33_6ponk")
-mesh = ExtResource("34_frorn")
+[node name="MergedTerrain07" type="MeshInstance3D" parent="." unique_id=1986755143]
+material_override = ExtResource("18_ty6xu")
+mesh = ExtResource("19_l0mn3")
 
-[node name="MergedTerrain06" type="MeshInstance3D" parent="." unique_id=1017144990]
-material_override = ExtResource("35_dj87y")
-mesh = ExtResource("36_xqnob")
+[node name="MergedTerrain08" type="MeshInstance3D" parent="." unique_id=1090863114]
+material_override = ExtResource("20_bk18i")
+mesh = ExtResource("21_oupnp")
 
-[node name="MergedTerrain07" type="MeshInstance3D" parent="." unique_id=1001962892]
-material_override = ExtResource("4_0dohs")
-mesh = ExtResource("37_0364k")
+[node name="MergedTerrain09" type="MeshInstance3D" parent="." unique_id=1289179913]
+material_override = ExtResource("22_alwde")
+mesh = ExtResource("23_s3xrl")
 
-[node name="MergedTerrain08" type="MeshInstance3D" parent="." unique_id=729436215]
-material_override = ExtResource("21_8vdvw")
-mesh = ExtResource("38_0jb2i")
+[node name="MergedTerrain10" type="MeshInstance3D" parent="." unique_id=1926004528]
+material_override = ExtResource("24_dqbm5")
+mesh = ExtResource("25_e7kuq")
 
-[node name="MergedTerrain09" type="MeshInstance3D" parent="." unique_id=885398922]
-material_override = ExtResource("39_yywg5")
-mesh = ExtResource("40_tvrf6")
+[node name="MergedTerrain11" type="MeshInstance3D" parent="." unique_id=1809174643]
+material_override = ExtResource("26_xfrkq")
+mesh = ExtResource("27_8ju7f")

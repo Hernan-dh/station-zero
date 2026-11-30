@@ -2,7 +2,6 @@ extends VBoxContainer
 
 const PortalGate = preload("res://scripts/components/portal_gate.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
-const Layout = preload("res://scripts/world_layout.gd")
 var _gate: PortalGate
 var _status: Label
 var _aperture_label: Label
@@ -21,8 +20,7 @@ func bind(gate: PortalGate) -> void:
 	pulse_button = InterfaceStyle.button(self, "RESONANCE PULSE")
 	pulse_button.tooltip_text = "Send a visible energy ripple through the stable vortex."
 	pulse_button.pressed.connect(gate.emit_resonance)
-	var site_number := maxi(1, Layout.CLEARING_NODES.find("PortalGate") + 1)
-	InterfaceStyle.label(self, "ANCIENT GATE   /   APPROACH SITE %02d" % site_number, InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
+	InterfaceStyle.label(self, "ANCIENT GATE   /   CORE APPROACH", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
 	InterfaceStyle.bind_state(gate.state_changed, _sync)
 
 func _sync() -> void:

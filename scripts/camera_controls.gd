@@ -6,15 +6,16 @@ signal auto_orbit_changed(enabled: bool)
 
 # Distances are world units; pitch and orbit speeds use radians.
 const CLICK_DISTANCE := 5.0 # Pixels before a click becomes an orbit drag.
-const MIN_ZOOM := 12.0
-const MAX_ZOOM := 90.0
-const ZOOM_STEP := 1.0
+const MIN_ZOOM := 10.0
+const MAX_ZOOM := 232.0
+const ZOOM_STEP := 2.0
 const YAW_SENSITIVITY := 0.006 # Radians per pixel.
 const PITCH_SENSITIVITY := 0.004 # Radians per pixel.
 const MIN_PITCH := 0.15
 const MAX_PITCH := 1.15
 const ORBIT_DISTANCE := 65.0
 const AUTO_ORBIT_SPEED := 0.08 # Radians per second.
+const PAN_LIMIT := Vector2(72.0, 80.0) # Keeps the camera over the battlefield shelf.
 
 @export var yaw := 0.62
 @export var pitch := 0.48
@@ -94,6 +95,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	update_camera()
 
 func update_camera() -> void:
+	camera_target.x = clampf(camera_target.x, -PAN_LIMIT.x, PAN_LIMIT.x)
+	camera_target.z = clampf(camera_target.z, -PAN_LIMIT.y, PAN_LIMIT.y)
 	global_position = camera_target + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * ORBIT_DISTANCE
 	size = zoom
 	look_at(camera_target)

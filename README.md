@@ -1,8 +1,9 @@
 # Station Zero
 
-A small 3D sci-fantasy outpost scene built with Godot 4.7 (GL Compatibility).
+A 3D sci-fantasy outpost scene built with Godot 4.7 (GL Compatibility).
 The project is a self-contained demonstration: an orthographic camera, selectable
-structures, small interactive equipment panels, and a baked lunar environment.
+structures, small interactive equipment panels, and a baked open lunar
+battlefield around a central outpost.
 
 ## Run
 
@@ -45,12 +46,14 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 
 ### Shared modules
 
-- `scripts/world_layout.gd` — shared route and gate layout used by the terrain
-  generators. Equipment placement, flank-site occupancy and defense-site
-  presentation values are read from the saved main scene, which remains the
-  single source of truth for object transforms.
-- `scripts/terrain_style.gd` — terrain seeds, route/clearance tuning, terrain
+- `scripts/world_layout.gd` — shared outpost, battlefield extent and attack-lane
+  layout used by the terrain generators. Equipment placement is read from the
+  saved main scene, which remains the single source of truth for object
+  transforms; lanes are invisible spawn-to-outpost routes, not roads.
+- `scripts/terrain_style.gd` — terrain seeds, clearing/obstacle tuning, terrain
   colours, material settings and decoration counts used by the generators.
+- `scripts/components/battlefield_director.gd` — sends enemy waves in along the
+  invisible perimeter lanes, so arrivals can come from any direction.
 - `scripts/component_style.gd` — shared runtime visual tuning for the equipment
   components.
 - `scripts/component_setup.gd` — shared per-instance material duplication for
@@ -76,7 +79,7 @@ godot --headless --path . --script res://scripts/tools/build_aether_relay.gd
 godot --headless --path . --script res://scripts/tools/build_sunfall_array.gd
 godot --headless --path . --script res://scripts/tools/build_shield_generator.gd
 godot --headless --path . --script res://scripts/tools/merge_baked_models.gd
-godot --headless --path . --script res://scripts/tools/build_enemy_flanks.gd
+godot --headless --path . --script res://scripts/tools/build_battlefield.gd
 godot --headless --path . --script res://scripts/tools/bake_picking.gd
 ```
 
@@ -104,22 +107,24 @@ every baked picking body still attaches to a live `Node3D` with a valid collisio
 shape. It never saves scenes or resources. Failures name the file to restore or
 the generator to rerun, and the exit code is nonzero when anything is wrong.
 
-The environment generator builds the expanded terrain, outer highlands and four
-approaches entirely in memory, then saves only runtime scenes. Static terrain
-decorations are merged into one mesh per material, while decorations rejected by
-the route/site grading pass are removed before merging. Approach decorations are
-merged into a few meshes per approach, and flank site bedrock is merged as one
-ground group. Flank-site transforms, numbering and labels come from the flank
-sites already saved in the main scene; their occupancy is matched against the
-structures and build sites placed there. A first build without saved flank sites
-falls back to route samples plus the structure nearest each flank route, so there
-is no second site table and the generated
-flank scene does not need hand-edited overrides. Terrain and approach meshes are
-saved as compressed external
-resources, and terrain materials are shared external resources in
-`resources/moon/materials/`, so the generators and baked scenes reference the
-same materials. Re-run `bake_picking.gd` after changing outpost geometry, saved
-transforms or selection metadata; see `resources/picking/README.md`.
+The environment generator builds roughly three times the previous shelf area as
+one open battlefield, entirely in memory, then saves only runtime scenes. The
+central outpost plateau, layered strata, crystals and habitat foundation keep
+their original proportions. Around them the generator adds rolling noise, crater
+fields, rock clusters, fractured escarpments and broad graded construction
+clearings, and rejects decorations that would block a lane, clearing or the
+outpost. Static terrain decorations are merged into one mesh per material and
+terrain and cliff meshes are saved as compressed external resources under
+`resources/scenes/moon_surface_expanded/` and `resources/moon/`; terrain
+materials are shared external resources in `resources/moon/materials/`, so the
+generators and baked scenes reference the same materials.
+
+`build_battlefield.gd` also saves `scenes/battlefield.tscn`, which contains the
+invisible attack lanes used by enemy movement and a `WaveDirector` that sends
+waves in from lanes around the perimeter. There are no road ribbons, guide
+posts, approach labels or fixed defensive build sites. Re-run `bake_picking.gd`
+after changing outpost geometry, saved transforms or selection metadata; see
+`resources/picking/README.md`.
 
 Model generators merge static mesh nodes into one mesh per material while
 keeping animated pivots, protected meshes and `display_name`-tagged subtrees
