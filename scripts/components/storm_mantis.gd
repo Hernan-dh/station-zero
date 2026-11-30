@@ -63,6 +63,9 @@ func _init() -> void:
 	attack_damage = 14.0
 	attack_interval = 1.8
 	attack_range = 7.5
+	auto_engage = true
+	engagement_range = 12.0
+	requires_line_of_sight = true
 
 func _ready() -> void:
 	_rng.randomize()
@@ -131,9 +134,6 @@ func _setup_navigation() -> void:
 	navigator.set("hover_height", hover_height)
 	navigator.set("bob_amplitude", bob_amplitude)
 	navigator.set("bob_speed", bob_speed)
-	navigator.set("attack_damage", attack_damage)
-	navigator.set("attack_interval", attack_interval)
-	navigator.set("attack_range", attack_range)
 
 func _animation_clip_aliases() -> Dictionary:
 	return {"movement": ["Flight"]}

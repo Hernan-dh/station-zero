@@ -31,6 +31,10 @@ const ATTACK_COOLDOWN := &"attack"
 @export_range(0.0, 10000.0) var attack_damage := 6.0
 @export_range(0.1, 60.0) var attack_range := 3.0
 @export_range(0.1, 30.0) var attack_interval := 1.5
+@export_range(0.0, 1.0) var attack_impact_fraction := 0.38
+@export var auto_engage := false
+@export_range(0.0, 40.0) var engagement_range := 0.0
+@export var requires_line_of_sight := false
 @export_range(0.0, 10.0) var death_hold_time := 0.0
 @export var abilities: Array[Resource] = []:
 	set(value):
@@ -49,6 +53,7 @@ var _cooldowns: Dictionary = {}
 var _status_effects: Dictionary = {}
 var _ability_keys: Array[StringName] = []
 var _pending_attacks: Array[Dictionary] = []
+var _combat_target: Node3D
 var _direct_moving := false
 var _direct_attacking := false
 var _death_timer := 0.0
@@ -73,6 +78,7 @@ func _physics_process(delta: float) -> void:
 	if _defeated:
 		return
 	_tick_cooldowns(delta)
+	_update_combat()
 	_sync_animation()
 
 func _ensure_health() -> void:
@@ -172,7 +178,8 @@ func die(source: Node = null) -> void:
 		return
 	_defeated = true
 	_last_damage_source = source
-	_pending_attacks.clear()
+	_cancel_pending_attacks()
+	_combat_target = null
 	_direct_moving = false
 	_direct_attacking = false
 	if _navigator != null and _navigator.has_method("stop"):
@@ -242,6 +249,8 @@ func add_status_effect(effect: Resource, source: Node = null) -> Resource:
 	if _status_effects.has(id):
 		var existing := _status_effects[id] as Resource
 		existing.call("refresh", source, true)
+		if bool(existing.get("stun")):
+			_cancel_pending_attacks()
 		status_effect_applied.emit(existing, source)
 		return existing
 	var instance := effect.call("copy_for", source) as Resource
@@ -249,6 +258,8 @@ func add_status_effect(effect: Resource, source: Node = null) -> Resource:
 		return null
 	instance.set("id", id)
 	_status_effects[id] = instance
+	if is_stunned():
+		_cancel_pending_attacks()
 	status_effect_applied.emit(instance, source)
 	return instance
 
@@ -313,6 +324,8 @@ func _tick_status_effects(delta: float) -> void:
 			expired.append(id)
 	for id in expired:
 		_remove_status(id)
+	if is_stunned() and (not _pending_attacks.is_empty() or _attack_animation_active()):
+		_cancel_pending_attacks()
 
 func _status_modifier(property: StringName) -> float:
 	var result := 1.0
@@ -365,31 +378,36 @@ func _tick_cooldowns(delta: float) -> void:
 func get_attack_cooldown() -> float:
 	return get_cooldown(ATTACK_COOLDOWN)
 
-func is_attack_ready() -> bool:
-	return is_ready(ATTACK_COOLDOWN) and not is_stunned()
+func is_attack_busy() -> bool:
+	return not _pending_attacks.is_empty() or _attack_animation_active()
 
-func try_attack(target: Node3D) -> bool:
-	if _defeated or is_stunned() or not is_instance_valid(target):
-		return false
-	if not target.has_method("take_damage"):
+func is_attack_ready() -> bool:
+	return is_ready(ATTACK_COOLDOWN) and not is_stunned() and not is_attack_busy()
+
+## Starts one basic attack if the target is alive, hostile, inside range and
+## visible. The cooldown belongs to the unit, so navigation, abilities and
+## direct callers all share the same attack cadence.
+func try_attack(target: Node3D, damage_override := -1.0) -> bool:
+	if not _can_attack_target(target):
 		return false
 	if not is_attack_ready():
 		return false
-	if Targeting.distance_between(self, target) > attack_range + 0.05:
-		return false
+	var damage := attack_damage if damage_override < 0.0 else damage_override
 	start_cooldown(ATTACK_COOLDOWN, attack_interval)
-	perform_basic_attack(target, attack_damage)
+	perform_basic_attack(target, damage)
 	return true
 
 func perform_basic_attack(target: Node3D, damage: float) -> void:
 	if _defeated or is_stunned() or not is_instance_valid(target):
+		return
+	if not Targeting.is_hostile(self, target) or not Targeting.is_alive(target):
 		return
 	if not target.has_method("take_damage"):
 		return
 	attack_started.emit(target)
 	var animated := false
 	if _animation != null:
-		animated = bool(_animation.call("play_attack"))
+		animated = bool(_animation.call("play_attack", attack_impact_fraction))
 	if animated:
 		_pending_attacks.append({"target": target, "damage": damage})
 	else:
@@ -398,25 +416,117 @@ func perform_basic_attack(target: Node3D, damage: float) -> void:
 func deal_damage_to(target: Node3D, amount: float) -> float:
 	if not is_instance_valid(target) or amount <= 0.0:
 		return 0.0
-	var applied := amount * _damage_dealt_multiplier()
 	if not target.has_method("take_damage"):
 		return 0.0
-	if target.has_method("get_faction") or target.get_script() == null:
-		target.call("take_damage", applied, self)
-	else:
-		target.call("take_damage", applied)
-	attacked.emit(target, applied)
-	return applied
+	if not Targeting.is_hostile(self, target):
+		return 0.0
+	var applied := amount * _damage_dealt_multiplier()
+	var dealt := Targeting.apply_damage(target, applied, self)
+	if dealt > 0.0:
+		attacked.emit(target, applied)
+	return dealt
 
 func _on_attack_impact() -> void:
 	if _pending_attacks.is_empty():
 		return
+	if _defeated or is_stunned():
+		_cancel_pending_attacks()
+		return
 	var pending := _pending_attacks.duplicate()
 	_pending_attacks.clear()
 	for entry in pending:
-		var target := entry.get("target") as Node3D
-		if is_instance_valid(target) and target.is_inside_tree():
-			deal_damage_to(target, float(entry.get("damage")))
+		var stored: Variant = entry.get("target")
+		if not is_instance_valid(stored) or not stored is Node3D:
+			continue
+		var target := stored as Node3D
+		if not target.is_inside_tree():
+			continue
+		if not Targeting.is_alive(target) or not Targeting.is_hostile(self, target):
+			continue
+		if not _target_in_attack_range(target):
+			continue
+		if requires_line_of_sight and not Targeting.has_line_of_sight(self, target):
+			continue
+		deal_damage_to(target, float(entry.get("damage")))
+
+func _can_attack_target(target: Node3D) -> bool:
+	if _defeated or is_stunned() or not is_instance_valid(target):
+		return false
+	if not target.has_method("take_damage"):
+		return false
+	if not Targeting.is_alive(target) or not Targeting.is_hostile(self, target):
+		return false
+	if not _target_in_attack_range(target):
+		return false
+	if requires_line_of_sight and not Targeting.has_line_of_sight(self, target):
+		return false
+	return true
+
+func _target_in_attack_range(target: Node3D) -> bool:
+	return is_instance_valid(target) and Targeting.distance_between(self, target) <= attack_range + 0.05
+
+func _attack_animation_active() -> bool:
+	return _animation != null and _animation.has_method("is_attack_active") and bool(_animation.call("is_attack_active"))
+
+func _cancel_pending_attacks() -> void:
+	_pending_attacks.clear()
+	if _animation != null and _animation.has_method("cancel_attack"):
+		_animation.call("cancel_attack")
+
+func _update_combat() -> void:
+	if _defeated or not auto_engage:
+		return
+	var target := _select_combat_target()
+	_combat_target = target
+	if target == null:
+		_clear_navigation_focus()
+		return
+	if _is_navigation_objective(target):
+		_clear_navigation_focus()
+	else:
+		_set_navigation_focus(target)
+	if not _target_in_attack_range(target):
+		return
+	if requires_line_of_sight and not Targeting.has_line_of_sight(self, target):
+		return
+	try_attack(target)
+
+func _select_combat_target() -> Node3D:
+	var unit_target := Targeting.nearest_hostile(self, get_aim_position(), _engagement_distance(), false, requires_line_of_sight)
+	if unit_target != null:
+		return unit_target
+	if _navigator == null or not _navigator.has_method("get_objective_target"):
+		return null
+	var objective := _navigator.call("get_objective_target") as Node3D
+	if objective == null or not is_instance_valid(objective):
+		return null
+	var damageable := Targeting.ensure_damageable(objective) as Node3D
+	if damageable == null or not Targeting.is_hostile(self, damageable):
+		return null
+	if not Targeting.is_alive(damageable):
+		return null
+	return damageable
+
+func _engagement_distance() -> float:
+	return maxf(attack_range, engagement_range)
+
+func _is_navigation_objective(target: Node3D) -> bool:
+	if _navigator == null or not _navigator.has_method("get_objective_target"):
+		return false
+	var objective := _navigator.call("get_objective_target") as Node3D
+	if objective == null:
+		return false
+	return objective == target or target.get_parent() == objective
+
+func _set_navigation_focus(target: Node3D) -> void:
+	if _navigator == null or not _navigator.has_method("set_focus_target"):
+		return
+	_navigator.call("set_focus_target", target)
+
+func _clear_navigation_focus() -> void:
+	if _navigator == null or not _navigator.has_method("clear_focus_target"):
+		return
+	_navigator.call("clear_focus_target")
 
 func add_ability(ability: Resource) -> void:
 	if ability == null:
@@ -503,9 +613,17 @@ func is_traveling() -> bool:
 	return is_moving()
 
 func get_attack_target() -> Node3D:
+	if _combat_target != null and is_instance_valid(_combat_target):
+		return _combat_target
 	if _navigator != null and _navigator.has_method("get_attack_target"):
 		return _navigator.call("get_attack_target") as Node3D
 	return null
+
+func get_combat_target() -> Node3D:
+	return _combat_target if _combat_target != null and is_instance_valid(_combat_target) else null
+
+func get_attack_range() -> float:
+	return maxf(0.0, attack_range)
 
 func get_animation_state() -> StringName:
 	if _animation == null:

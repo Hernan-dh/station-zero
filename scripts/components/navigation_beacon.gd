@@ -7,8 +7,8 @@ signal state_changed
 
 const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
+const TargetQuery = preload("res://scripts/components/combat_targeting.gd")
 const GROUP := &"navigation_beacons"
-const ENEMY_GROUP := &"enemies"
 
 @export_range(2.0, 120.0) var detection_radius := 38.0
 @export_range(0.0, 2.0) var tracking_range_bonus := 0.35
@@ -59,13 +59,9 @@ func get_detected_contacts() -> Array[Node3D]:
 	var contacts: Array[Node3D] = []
 	if not is_active() or not is_inside_tree():
 		return contacts
-	for node in get_tree().get_nodes_in_group(ENEMY_GROUP):
-		if not node is Node3D or not is_instance_valid(node) or node.is_queued_for_deletion():
-			continue
-		if node.has_method("is_alive") and not bool(node.call("is_alive")):
-			continue
-		if detects_point((node as Node3D).global_position):
-			contacts.append(node as Node3D)
+	for node in TargetQuery.hostile_candidates(self):
+		if detects_point(node.global_position):
+			contacts.append(node)
 	return contacts
 
 func nearest_contact_distance() -> float:

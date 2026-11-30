@@ -8,8 +8,10 @@ signal power_availability_changed(available: bool)
 const NAV_GROUP := &"battlefield_navigation"
 const DAMAGEABLE_GROUP := &"damageable_structures"
 const POWER_GROUP := &"power_grid"
+const Faction = preload("res://scripts/components/combat_faction.gd")
 const SupportNetwork = preload("res://scripts/components/support_network.gd")
 
+@export var faction: StringName = Faction.ALLY
 @export var max_health := 200.0
 @export var health := 200.0
 @export var remove_on_destroy := true
@@ -32,6 +34,15 @@ func initialize_health() -> void:
 
 func _structure_node() -> Node3D:
 	return get_parent() as Node3D
+
+func get_faction() -> StringName:
+	return Faction.normalize(faction)
+
+func set_faction(value: StringName) -> void:
+	faction = Faction.normalize(value)
+
+func get_aim_position() -> Vector3:
+	return global_position + Vector3.UP * 0.6
 
 func get_energy_use() -> float:
 	return maxf(energy_use, 0.0)

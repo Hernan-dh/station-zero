@@ -7,8 +7,8 @@ signal orbital_strike(target: Vector3, hits: int)
 
 const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
+const TargetQuery = preload("res://scripts/components/combat_targeting.gd")
 const GROUP := &"sunfall_arrays"
-const ENEMY_GROUP := &"enemies"
 
 @export var starts_enabled := true
 @export var recharge_seconds := 6.0
@@ -71,13 +71,9 @@ func contacts_in_range() -> Array[Node3D]:
 	var contacts: Array[Node3D] = []
 	if not is_inside_tree():
 		return contacts
-	for node in get_tree().get_nodes_in_group(ENEMY_GROUP):
-		if not node is Node3D or not is_instance_valid(node) or node.is_queued_for_deletion():
-			continue
-		if node.has_method("is_alive") and not bool(node.call("is_alive")):
-			continue
-		if _flat_distance(global_position, (node as Node3D).global_position) <= attack_range:
-			contacts.append(node as Node3D)
+	for node in TargetQuery.hostile_candidates(self):
+		if _flat_distance(global_position, node.global_position) <= attack_range:
+			contacts.append(node)
 	return contacts
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:
@@ -119,8 +115,7 @@ func fire_beam() -> void:
 				continue
 			var distance := _flat_distance(_strike_point, (target as Node3D).global_position)
 			var falloff := lerpf(1.0, 0.5, clampf(distance / maxf(effect_radius, 0.01), 0.0, 1.0))
-			if target.has_method("take_damage"):
-				target.call("take_damage", beam_damage * falloff)
+			if TargetQuery.apply_damage(target, beam_damage * falloff, self) > 0.0:
 				_last_hits += 1
 	else:
 		_strike_point = global_position

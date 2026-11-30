@@ -1,18 +1,20 @@
 extends Node
-## Reusable enemy locomotion. Each actor keeps its own speed, animation and
-## combat stats; this node only asks the battlefield navigation grid for a route
-## and moves its parent along it. Ground actors follow terrain height, flyers
-## clear obstacles, and either type attacks the structure that blocks its way.
+## Reusable ground and flight locomotion for units that use the battlefield grid.
+##
+## The navigator only moves its parent: it asks the shared navigation grid for a
+## route, follows terrain or flight height, turns, keeps neighbours apart and
+## exposes how far it has got. Combat decisions, attack cooldowns and damage are
+## owned by the unit itself. Combat can hand the navigator an encountered unit
+## as a focus target; the navigator then closes to the unit's attack range while
+## retaining all movement responsibilities.
 
 signal state_changed(state: StringName)
-signal attacked(target: Node3D)
 
 enum State { IDLE, MOVING, ATTACKING, BLOCKED }
 
 const NAV_GROUP := &"battlefield_navigation"
 const ENEMY_GROUP := &"enemies"
-const StructureHealthScript = preload("res://scripts/components/structure_health.gd")
-const DamageableStructureScript = preload("res://scripts/components/damageable_structure.gd")
+const TargetQuery = preload("res://scripts/components/combat_targeting.gd")
 
 const MOVING := &"moving"
 const ATTACKING := &"attacking"
@@ -29,9 +31,6 @@ const IDLE := &"idle"
 @export_range(0.1, 8.0) var repath_interval := 0.9
 @export_range(0.05, 3.0) var waypoint_distance := 0.45
 @export_range(1.0, 30.0) var turn_speed := 10.0
-@export_range(0.2, 10.0) var attack_interval := 1.4
-@export var attack_damage := 0.0
-@export_range(0.5, 8.0) var attack_range := 2.8
 @export_range(0.0, 6.0) var separation_radius := 1.5
 @export_range(0.0, 8.0) var separation_speed := 2.2
 
@@ -40,9 +39,9 @@ var _navigation: Node
 var _state: State = State.IDLE
 var _path := PackedVector3Array()
 var _path_index := 0
-var _attack_target: Node3D
+var _objective_target: Node3D
+var _focus_target: Node3D
 var _repath_timer := 0.0
-var _attack_timer := 0.0
 var _nav_version := -1
 var _bob_time := 0.0
 var _started := false
@@ -57,7 +56,8 @@ func _ready() -> void:
 func stop() -> void:
 	enabled = false
 	_path.clear()
-	_attack_target = null
+	_objective_target = null
+	_focus_target = null
 	_set_state(State.IDLE)
 
 func is_moving() -> bool:
@@ -80,8 +80,33 @@ func get_state_name() -> StringName:
 		_:
 			return IDLE
 
+## The navigation objective (Habitat or blocking structure), independent of any
+## hostile unit the combat controller has asked the navigator to focus on.
+func get_objective_target() -> Node3D:
+	return _objective_target if _is_target_available(_objective_target) else null
+
+func get_focus_target() -> Node3D:
+	return _focus_target if _is_target_available(_focus_target) else null
+
 func get_attack_target() -> Node3D:
-	return _attack_target if is_instance_valid(_attack_target) and _attack_target.is_inside_tree() else null
+	var focus := get_focus_target()
+	return focus if focus != null else get_objective_target()
+
+## Combat hands an encountered hostile unit to navigation. The navigator closes
+## to attack range but never applies damage or manages cooldowns itself.
+func set_focus_target(target: Node3D) -> void:
+	if _focus_target == target:
+		return
+	_focus_target = target if _is_target_available(target) else null
+	_path.clear()
+	_path_index = 0
+	_repath_timer = 0.0
+	_nav_version = -1
+	if _focus_target == null:
+		_objective_target = null
+
+func clear_focus_target() -> void:
+	set_focus_target(null)
 
 func _physics_process(delta: float) -> void:
 	if not enabled or not _started or not is_instance_valid(_actor):
@@ -95,8 +120,9 @@ func _physics_process(delta: float) -> void:
 	var version: int = _navigation.get_version()
 	var needs_route := version != _nav_version or _route_invalid()
 	if not needs_route and _repath_timer <= 0.0:
-		if _state == State.ATTACKING and _attack_target != null and is_instance_valid(_attack_target) and _attack_target.is_inside_tree():
-			needs_route = _navigation.distance_to_structure(_attack_target, _actor.global_position) > attack_range
+		var target := get_attack_target()
+		if target != null:
+			needs_route = _distance_to_target(target) > _attack_range()
 		else:
 			needs_route = true
 	if needs_route:
@@ -106,7 +132,7 @@ func _physics_process(delta: float) -> void:
 	_repath_timer -= delta
 
 	if _state == State.ATTACKING:
-		_update_attack(delta)
+		_update_engagement(delta)
 		_apply_separation(delta)
 		return
 	if _state != State.MOVING or _path.is_empty():
@@ -118,31 +144,50 @@ func _route_invalid() -> bool:
 	if _state == State.BLOCKED:
 		return false
 	if _state == State.ATTACKING:
-		return _attack_target == null or not is_instance_valid(_attack_target) or not _attack_target.is_inside_tree()
+		return get_attack_target() == null
 	return _path.is_empty()
 
 func _request_route() -> void:
-	var previous_target := _attack_target
-	var was_attacking := _state == State.ATTACKING
-	var route: Dictionary = _navigation.request_route(_actor.global_position, flying)
-	_attack_target = route.get("attack_target") as Node3D
-	if _attack_target != null:
-		_health_for(_attack_target)
-	_path = route.get("path", PackedVector3Array())
-	_path_index = 0
-	if _attack_target != previous_target or not was_attacking:
-		_attack_timer = 0.0
-	if was_attacking and _attack_target != null and _attack_target == previous_target and is_instance_valid(_attack_target):
-		var in_range: bool = _navigation.distance_to_structure(_attack_target, _actor.global_position) <= attack_range
-		if in_range:
+	var focus := get_focus_target()
+	if focus != null:
+		_focus_target = focus
+		_objective_target = null
+		_path = _path_to_focus(focus)
+		_path_index = 0
+		if _distance_to_target(focus) <= _attack_range():
 			_path.clear()
 			_set_state(State.ATTACKING)
-			return
+		elif _path.is_empty():
+			_set_state(State.BLOCKED)
+		else:
+			_set_state(State.MOVING)
+		return
+
+	_focus_target = null
+	var route: Dictionary = _navigation.request_route(_actor.global_position, flying)
+	_objective_target = route.get("attack_target") as Node3D
+	_path = route.get("path", PackedVector3Array())
+	_path_index = 0
+	if _objective_target != null and _distance_to_target(_objective_target) <= _attack_range():
+		_path.clear()
+		_set_state(State.ATTACKING)
+		return
 	if _path.is_empty():
-		var in_range: bool = _attack_target != null and _navigation.distance_to_structure(_attack_target, _actor.global_position) <= attack_range
-		_set_state(State.ATTACKING if in_range else State.BLOCKED)
+		_set_state(State.ATTACKING if _objective_target != null else State.BLOCKED)
 		return
 	_set_state(State.MOVING)
+
+func _path_to_focus(target: Node3D) -> PackedVector3Array:
+	var point := TargetQuery.aim_point(target)
+	var from := _actor.global_position
+	var flat := Vector3(point.x - from.x, 0.0, point.z - from.z)
+	var distance := flat.length()
+	var stop := maxf(_attack_range() * 0.9, waypoint_distance)
+	if distance <= stop or distance < 0.001:
+		return PackedVector3Array()
+	var approach := point - flat / distance * stop
+	approach.y = from.y
+	return PackedVector3Array([approach])
 
 func _follow_path(delta: float) -> void:
 	var remaining := delta
@@ -160,6 +205,16 @@ func _follow_path(delta: float) -> void:
 		var step := minf(distance, speed * remaining)
 		var direction := to_target / distance
 		var next := _actor.global_position + direction * step
+		if not flying and _navigation.has_method("is_walkable_at") and not _navigation.is_walkable_at(next):
+			var x_only := _actor.global_position + Vector3(step * direction.x, 0.0, 0.0)
+			var z_only := _actor.global_position + Vector3(0.0, 0.0, step * direction.z)
+			if _navigation.is_walkable_at(x_only):
+				next = x_only
+			elif _navigation.is_walkable_at(z_only):
+				next = z_only
+			else:
+				_path_index += 1
+				continue
 		_face(direction)
 		if flying:
 			next.y = _navigation.flight_height(next, hover_height + sin(_bob_time) * bob_amplitude, _actor_rids())
@@ -169,64 +224,52 @@ func _follow_path(delta: float) -> void:
 		remaining -= step / maxf(speed, 0.001)
 	if _path_index >= _path.size():
 		_path.clear()
-		if _attack_target != null and is_instance_valid(_attack_target) and _attack_target.is_inside_tree():
+		if get_attack_target() != null:
 			_set_state(State.ATTACKING)
 		else:
 			_set_state(State.BLOCKED)
 
-func _update_attack(delta: float) -> void:
-	if _attack_target == null or not is_instance_valid(_attack_target) or not _attack_target.is_inside_tree():
+func _update_engagement(delta: float) -> void:
+	var target := get_attack_target()
+	if target == null:
 		_request_route()
 		return
-	var target := _attack_target as Node3D
-	var offset := target.global_position - _actor.global_position
+	var point := TargetQuery.aim_point(target)
+	var offset := point - _actor.global_position
 	var flat := Vector3(offset.x, 0.0, offset.z)
 	if flat.length_squared() > 0.0001:
 		_face(flat.normalized())
-	var distance: float = _navigation.distance_to_structure(target, _actor.global_position)
-	if distance > attack_range:
-		# The blocker may have become reachable after a rebuild; ask again, but
-		# never damage a structure from outside the attack range.
+	var distance := _distance_to_target(target)
+	if distance > _attack_range():
+		# The target may have moved or a rebuild may have opened a route; ask
+		# again, but never apply damage from outside the unit's attack range.
 		_request_route()
 		return
 	if flying:
 		_actor.global_position.y = lerpf(_actor.global_position.y,
 			_navigation.flight_height(_actor.global_position, hover_height + sin(_bob_time) * bob_amplitude, _actor_rids()),
 			clampf(delta * 5.0, 0.0, 1.0))
-	_attack_timer -= delta
-	if _attack_timer > 0.0:
-		return
-	var interval := attack_interval
-	if _actor != null and _actor.has_method("get_effective_cooldown_rate"):
-		interval /= maxf(float(_actor.call("get_effective_cooldown_rate")), 0.01)
-	_attack_timer = interval
-	if _actor != null and _actor.has_method("perform_basic_attack"):
-		_actor.call("perform_basic_attack", target, attack_damage)
-	elif attack_damage > 0.0:
-		var health := _health_for(target)
-		if health != null:
-			health.take_damage(attack_damage, _actor)
-	attacked.emit(target)
 
-func _health_for(target: Node3D) -> Node:
+func _distance_to_target(target: Node3D) -> float:
 	if target == null or not is_instance_valid(target):
-		return null
-	if target.has_method("take_damage"):
-		return target
-	if target.get_script() == null:
-		target.set_script(DamageableStructureScript)
-		if target.has_method("initialize_health"):
-			target.initialize_health()
-		return target
-	var existing := target.get_node_or_null("StructureHealth")
-	if existing != null and existing.has_method("take_damage"):
-		return existing
-	var component := StructureHealthScript.new()
-	component.name = "StructureHealth"
-	component.max_health = 80.0
-	component.health = 80.0
-	target.add_child(component)
-	return component
+		return INF
+	if target == _objective_target and _focus_target == null:
+		return _navigation.distance_to_structure(target, _actor.global_position)
+	return TargetQuery.distance_between(_actor, target)
+
+func _attack_range() -> float:
+	if _actor != null and _actor.has_method("get_attack_range"):
+		return maxf(0.0, float(_actor.call("get_attack_range")))
+	if _actor != null and "attack_range" in _actor:
+		return maxf(0.0, float(_actor.get("attack_range")))
+	return 2.8
+
+func _is_target_available(target: Node3D) -> bool:
+	if target == null or not is_instance_valid(target) or not target.is_inside_tree():
+		return false
+	if target.has_method("is_alive"):
+		return bool(target.call("is_alive"))
+	return true
 
 func _move_speed() -> float:
 	if _actor != null and _actor.has_method("get_effective_move_speed"):
@@ -256,8 +299,9 @@ func _separation_vector() -> Vector3:
 		push += flat.normalized() * (1.0 - distance / separation_radius)
 	if push.length_squared() > 1.0:
 		push = push.normalized()
-	if _state == State.ATTACKING and _attack_target != null and is_instance_valid(_attack_target) and _attack_target.is_inside_tree():
-		var to_target := _attack_target.global_position - _actor.global_position
+	var target := get_attack_target()
+	if _state == State.ATTACKING and target != null:
+		var to_target := TargetQuery.aim_point(target) - _actor.global_position
 		var away := Vector3(-to_target.x, 0.0, -to_target.z)
 		if away.length_squared() > 0.0001:
 			away = away.normalized()

@@ -23,6 +23,7 @@ var _state: StringName = IDLE
 var _locked := false
 var _impact_pending := false
 var _impact_timer := 0.0
+var _attack_active := false
 var _death_sent := false
 
 func setup(unit: Node3D, aliases: Dictionary = {}) -> void:
@@ -48,8 +49,11 @@ func get_state() -> StringName:
 func is_locked() -> bool:
 	return _locked
 
+func is_attack_active() -> bool:
+	return _attack_active
+
 func sync(moving: bool, attacking: bool) -> void:
-	if _locked or _player == null:
+	if _locked or _player == null or _attack_active:
 		return
 	if attacking:
 		_set_state(ATTACK)
@@ -64,14 +68,27 @@ func play_attack(impact_fraction := 0.38) -> bool:
 	var animation := _player.get_animation(_clips[ATTACK])
 	_impact_timer = maxf(0.03, animation.length * clampf(impact_fraction, 0.05, 0.95))
 	_impact_pending = true
+	_attack_active = true
 	_set_state(ATTACK, true)
 	return true
+
+## Stops an attack that was interrupted (stun, death or a lost target) before
+## its impact frame. Damage queued for that swing is discarded.
+func cancel_attack() -> void:
+	if not _attack_active and not _impact_pending:
+		return
+	_attack_active = false
+	_impact_pending = false
+	_impact_timer = 0.0
+	if not _locked and _state == ATTACK:
+		_set_state(IDLE, true)
 
 func play_death() -> bool:
 	if _locked:
 		return _clips.has(DEATH)
 	_locked = true
 	_impact_pending = false
+	_attack_active = false
 	if not _clips.has(DEATH):
 		_state = DEATH
 		if _player != null:
@@ -129,6 +146,7 @@ func _clip_for(state: StringName) -> StringName:
 
 func _on_animation_finished(_animation_name: StringName) -> void:
 	if _state == ATTACK:
+		_attack_active = false
 		if _impact_pending:
 			_impact_pending = false
 			attack_impact.emit()

@@ -26,6 +26,9 @@ func _init() -> void:
 	attack_damage = 22.0
 	attack_interval = 1.6
 	attack_range = 3.4
+	auto_engage = true
+	engagement_range = 6.0
+	requires_line_of_sight = true
 
 func _ready() -> void:
 	$ToxicVapor.emitting = vapor_enabled
@@ -53,9 +56,6 @@ func _setup_navigation() -> void:
 		navigator.name = "Navigator"
 		navigator.set("ground_offset", 0.14)
 		add_child(navigator)
-	navigator.set("attack_damage", attack_damage)
-	navigator.set("attack_interval", attack_interval)
-	navigator.set("attack_range", attack_range)
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)

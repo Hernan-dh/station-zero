@@ -82,9 +82,6 @@ omni_attenuation = 1.6
 [node name="Navigator" type="Node" parent="."]
 script = ExtResource("3_nav")
 ground_offset = 0.14
-attack_damage = 22.0
-attack_interval = 1.6
-attack_range = 3.4
 
 [node name="SelectionBody" type="StaticBody3D" parent="."]
 collision_mask = 0

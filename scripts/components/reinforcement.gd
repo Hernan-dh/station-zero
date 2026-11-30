@@ -29,6 +29,7 @@ func _init() -> void:
 	attack_range = 10.0
 	attack_damage = 16.0
 	attack_interval = 0.8
+	requires_line_of_sight = true
 
 func _ready() -> void:
 	_rng.randomize()

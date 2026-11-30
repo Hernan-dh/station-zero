@@ -85,9 +85,6 @@ flying = true
 hover_height = 2.2
 bob_amplitude = 0.16
 bob_speed = 1.6
-attack_damage = 14.0
-attack_interval = 1.8
-attack_range = 7.5
 
 [node name="SelectionBody" type="StaticBody3D" parent="."]
 collision_mask = 0

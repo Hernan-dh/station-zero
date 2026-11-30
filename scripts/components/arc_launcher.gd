@@ -7,6 +7,7 @@ signal fired(endpoint: Vector3)
 
 const ComponentStyle = preload("res://scripts/component_style.gd")
 const ComponentSetup = preload("res://scripts/component_setup.gd")
+const TargetQuery = preload("res://scripts/components/combat_targeting.gd")
 const BEACON_GROUP := &"navigation_beacons"
 const ARC_CYAN = preload("res://resources/materials/arc_cyan.tres")
 const ARC_WHITE = preload("res://resources/materials/arc_white.tres")
@@ -135,7 +136,7 @@ func _physics_process(delta: float) -> void:
 				_elevation.rotation.x = clampf(-atan2(aim.y, Vector2(aim.x, aim.z).length()), ComponentStyle.ARC_ELEVATION_MIN, ComponentStyle.ARC_ELEVATION_MAX)
 				if can_fire() and absf(angle_difference(_azimuth.rotation.y, desired)) < ComponentStyle.ARC_FIRE_TOLERANCE and _has_line_of_sight(_target, point):
 					_discharge(point)
-					_target.take_damage(damage)
+					TargetQuery.apply_damage(_target, damage, self)
 					if not is_instance_valid(_target) or (_target.has_method("is_alive") and not _target.is_alive()):
 						_target = null
 	_update_energy()
@@ -144,12 +145,8 @@ func _physics_process(delta: float) -> void:
 func _nearest_target() -> Node3D:
 	var nearest: Node3D
 	var best := INF
-	for candidate in get_tree().get_nodes_in_group("enemies"):
-		if not candidate is Node3D or candidate.is_queued_for_deletion() or not candidate.has_method("take_damage"):
-			continue
-		if candidate.has_method("is_alive") and not candidate.is_alive():
-			continue
-		var point := _aim_position(candidate)
+	for candidate in TargetQuery.hostile_candidates(self):
+		var point := TargetQuery.aim_point(candidate)
 		var offset := to_local(point) - _azimuth.position - _elevation.position
 		var pitch := atan2(offset.y, Vector2(offset.x, offset.z).length())
 		if pitch > -ComponentStyle.ARC_ELEVATION_MIN or pitch < -ComponentStyle.ARC_ELEVATION_MAX:
@@ -178,34 +175,11 @@ func _beacon_range_multiplier(point: Vector3) -> float:
 func is_beacon_tracked(point: Vector3) -> bool:
 	return _beacon_range_multiplier(point) > 1.0
 
-func _has_line_of_sight(target: Node3D, point: Vector3) -> bool:
-	var space := get_world_3d().direct_space_state
-	if space == null:
-		return true
-	var query := PhysicsRayQueryParameters3D.create(_muzzle.global_position, point)
-	query.collide_with_areas = false
-	query.exclude = _sight_exclusions(target)
-	return space.intersect_ray(query).is_empty()
-
-func _sight_exclusions(target: Node3D) -> Array[RID]:
-	var excluded: Array[RID] = []
-	_collect_collision_rids(self, excluded)
-	for enemy in get_tree().get_nodes_in_group("enemies"):
-		_collect_collision_rids(enemy, excluded)
-	if is_instance_valid(target):
-		_collect_collision_rids(target, excluded)
-	return excluded
-
-func _collect_collision_rids(root: Node, into: Array[RID]) -> void:
-	if root is CollisionObject3D:
-		into.append((root as CollisionObject3D).get_rid())
-	for child in root.find_children("*", "CollisionObject3D", true, false):
-		into.append((child as CollisionObject3D).get_rid())
+func _has_line_of_sight(target: Node3D, _point: Vector3) -> bool:
+	return TargetQuery.has_line_of_sight(self, target, _muzzle.global_position)
 
 func _aim_position(target: Node3D) -> Vector3:
-	if target.has_method("get_aim_position"):
-		return target.get_aim_position()
-	return target.global_position
+	return TargetQuery.aim_point(target)
 
 func _discharge(endpoint: Vector3) -> void:
 	charge = 0.0
