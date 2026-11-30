@@ -1,21 +1,16 @@
-extends Node3D
-## Allied reinforcement summoned by the Portal Gate. A short-lived aether
-## construct that hunts the nearest hostile, fires arc bolts at it, and returns
-## to its gate when the battlefield is clear.
+extends "res://scripts/components/combat_unit.gd"
 
-const ENEMY_GROUP := &"enemies"
-const ALLY_GROUP := &"allies"
+const FactionScript = preload("res://scripts/components/combat_faction.gd")
 
 @export var lifetime := 30.0
-@export var move_speed := 7.0
-@export var hover_height := 1.7
-@export var attack_range := 10.0
-@export var attack_damage := 16.0
-@export var attack_interval := 0.8
+@export var move_speed := 7.0:
+	set(value):
+		move_speed = value
+		travel_speed = value
+@export_range(0.0, 8.0) var hover_height := 1.7
 
 var home_position := Vector3.ZERO
 var _age := 0.0
-var _attack_timer := 0.0
 var _flash := 0.0
 var _beam_mesh := ImmediateMesh.new()
 var _beam_end := Vector3.ZERO
@@ -24,13 +19,24 @@ var _ring: MeshInstance3D
 var _light: OmniLight3D
 var _rng := RandomNumberGenerator.new()
 
+func _init() -> void:
+	faction = FactionScript.ALLY
+	max_health = 120.0
+	health = 120.0
+	travel_speed = 7.0
+	flying = true
+	aim_height = 1.2
+	attack_range = 10.0
+	attack_damage = 16.0
+	attack_interval = 0.8
+
 func _ready() -> void:
 	_rng.randomize()
-	add_to_group(ALLY_GROUP)
+	travel_speed = move_speed
 	if home_position == Vector3.ZERO:
 		home_position = global_position
 	_build_visual()
-	set_process(true)
+	super._ready()
 
 func _build_visual() -> void:
 	var material := StandardMaterial3D.new()
@@ -93,65 +99,50 @@ func _build_visual() -> void:
 	add_child(beam)
 
 func _process(delta: float) -> void:
+	if not is_alive():
+		return
 	_age += delta
 	if _age >= lifetime:
-		queue_free()
+		die()
 		return
-	_attack_timer = maxf(0.0, _attack_timer - delta)
 	_flash = maxf(0.0, _flash - delta)
 	_animate(delta)
-	var target := _nearest_enemy()
+	var target := Targeting.nearest_hostile(self, global_position)
 	if target != null:
 		_pursue(target, delta)
 	else:
 		_return_home(delta)
 	_draw_bolt()
 
-func _nearest_enemy() -> Node3D:
-	var nearest: Node3D
-	var best := INF
-	for node in get_tree().get_nodes_in_group(ENEMY_GROUP):
-		if not node is Node3D or not is_instance_valid(node) or node.is_queued_for_deletion():
-			continue
-		if node.has_method("is_alive") and not bool(node.call("is_alive")):
-			continue
-		var point := _aim_point(node as Node3D)
-		var distance := global_position.distance_squared_to(point)
-		if distance < best:
-			best = distance
-			nearest = node as Node3D
-	return nearest
-
 func _pursue(target: Node3D, delta: float) -> void:
-	var point := _aim_point(target)
+	var point := Targeting.aim_point(target)
 	var offset := point - global_position
 	var distance := offset.length()
 	var flat := Vector3(offset.x, 0.0, offset.z)
 	if flat.length_squared() > 0.0001:
 		rotation.y = atan2(flat.x, flat.z)
+	var speed := get_effective_move_speed()
 	if distance > attack_range:
 		var goal := point + Vector3.UP * hover_height
-		global_position = global_position.move_toward(goal, move_speed * delta)
+		global_position = global_position.move_toward(goal, speed * delta)
 	elif distance < attack_range * 0.4:
-		global_position = global_position.move_toward(point - offset.normalized() * attack_range * 0.5, move_speed * delta)
-	if distance <= attack_range and _attack_timer <= 0.0:
-		_attack_timer = attack_interval
+		global_position = global_position.move_toward(point - offset.normalized() * attack_range * 0.5, speed * delta)
+	if try_attack(target):
 		_flash = 0.16
 		_beam_end = point
-		if target.has_method("take_damage"):
-			target.call("take_damage", attack_damage)
 
 func _return_home(delta: float) -> void:
 	var goal := home_position + Vector3.UP * hover_height
-	global_position = global_position.move_toward(goal, move_speed * delta)
+	global_position = global_position.move_toward(goal, get_effective_move_speed() * delta)
 	if (goal - global_position).length_squared() > 0.0001:
 		var flat := goal - global_position
 		rotation.y = atan2(flat.x, flat.z)
 
+func _nearest_enemy() -> Node3D:
+	return Targeting.nearest_hostile(self, global_position)
+
 func _aim_point(target: Node3D) -> Vector3:
-	if target.has_method("get_aim_position"):
-		return target.call("get_aim_position")
-	return target.global_position
+	return Targeting.aim_point(target)
 
 func _animate(delta: float) -> void:
 	if _body != null:

@@ -250,6 +250,7 @@ func _spawn_enemy(angle: float, wave: int, mantis: bool,
 	enemy.set("health", base_health * health_multiplier)
 	var speed_range := storm_mantis_speed if mantis else mire_brute_speed
 	enemy.set("travel_speed", _rng.randf_range(speed_range.x, speed_range.y) * speed_multiplier)
+	enemy.set("attack_damage", float(enemy.get("attack_damage")) * damage_multiplier)
 	var navigator := enemy.get_node_or_null("Navigator")
 	if navigator != null:
 		navigator.set("attack_damage", float(navigator.get("attack_damage")) * damage_multiplier)

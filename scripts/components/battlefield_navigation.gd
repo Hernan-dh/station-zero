@@ -15,8 +15,9 @@ const NAV_GROUP := &"battlefield_navigation"
 const HABITAT_GROUP := &"habitat"
 const ENEMY_GROUP := &"enemies"
 const ENEMY_MODEL_GROUP := &"enemy_models"
+const COMBAT_UNIT_GROUP := &"combat_units"
 const OBSTACLE_GROUPS := [&"navigation_obstacles", &"defensive_build_sites", &"structures", &"defenses"]
-const EXCLUDED_GROUPS := [ENEMY_GROUP, ENEMY_MODEL_GROUP]
+const EXCLUDED_GROUPS := [ENEMY_GROUP, ENEMY_MODEL_GROUP, COMBAT_UNIT_GROUP]
 const EXCLUDED_NAMES := ["MoonSurface", "OutpostEnvironment", "CameraControls", "SelectionUI", "OutpostInterface", "Battlefield"]
 
 const TERRAIN_LAYER := 1 << 1
@@ -312,11 +313,16 @@ func _is_under_terrain(node: Node) -> bool:
 
 func _collect_enemy_rids() -> void:
 	_enemy_rids.clear()
-	for node in get_tree().get_nodes_in_group(ENEMY_GROUP):
-		if node is CollisionObject3D:
-			_enemy_rids.append((node as CollisionObject3D).get_rid())
-		for child in node.find_children("*", "CollisionObject3D", true, false):
-			_enemy_rids.append((child as CollisionObject3D).get_rid())
+	var seen := {}
+	for group in [ENEMY_GROUP, COMBAT_UNIT_GROUP]:
+		for node in get_tree().get_nodes_in_group(group):
+			if seen.has(node.get_instance_id()):
+				continue
+			seen[node.get_instance_id()] = true
+			if node is CollisionObject3D:
+				_enemy_rids.append((node as CollisionObject3D).get_rid())
+			for child in node.find_children("*", "CollisionObject3D", true, false):
+				_enemy_rids.append((child as CollisionObject3D).get_rid())
 
 func _collect_obstacle_roots() -> Array[Node3D]:
 	var result: Array[Node3D] = []

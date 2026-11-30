@@ -41,7 +41,7 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 - `resources/` — materials, meshes, moon terrain data, environment resources and
   the baked picking scene. Generated model and scene meshes are compressed
   external `.res` files under `resources/models/meshes/` and `resources/scenes/`.
-- `scripts/components/` — state-owning outpost equipment scripts.
+- `scripts/components/` — state-owning outpost equipment, combat unit, navigation and status scripts.
 - `scripts/ui/` — the panels attached to selected equipment.
 - `scripts/tools/` — content generators, the model mesh merger, the picking baker
   and the read-only content validator.
@@ -87,11 +87,32 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   destruction for buildings, fortifications and the Habitat. Destroyed
   structures leave the navigation grid immediately so enemies resume advancing.
   The equipment components inherit the same damage contract.
-- `scripts/components/enemy_navigator.gd` — reusable ground and flight movement
-  for enemy scenes. Actors keep their own speed, animation and combat stats; the
-  navigator handles path following, terrain height, flight clearance, turning,
-  local separation and attacks on blocking structures. Attack cooldowns survive
-  periodic route refreshes.
+- `scripts/components/combat_unit.gd` — the reusable unit base for ground and
+  flying actors of any faction. It owns health and death, faction groups, target
+  queries, basic attack execution, ability cooldowns, status effects and the
+  shared animation state machine. `mire_brute.gd`, `storm_mantis.gd` and the
+  Portal Gate's `reinforcement.gd` all extend it, so allied and enemy units share
+  the same gameplay contract. Units join `combat_units`, `units`, their
+  `faction_*` group and the legacy `enemies` or `allies` group used by the HUD,
+  defenses and waves.
+- `scripts/components/enemy_navigator.gd` — reusable ground and flight locomotion
+  for units that use the battlefield grid. Actors keep their own speed and combat
+  stats; the navigator handles path following, terrain height, flight clearance,
+  turning, local separation and engagement timing. It asks the owning combat unit
+  to perform attacks, so damage, status modifiers and attack animation remain in
+  the shared unit base. Attack cooldowns survive periodic route refreshes.
+- `scripts/components/unit_animation.gd` — the common Idle, Movement, Attack and
+  Death state machine. It discovers `Idle`, movement clips (`Walk`, `Run`,
+  `Lumber`, `Flight` and similar), `Attack` and `Death`, falls back gracefully
+  when a clip is absent, and emits the attack impact event that synchronises
+  damage with the animation.
+- `scripts/components/status_effect.gd` and
+  `scripts/components/unit_ability.gd` — data-driven status effects (damage over
+  time, movement and cooldown modifiers, stun, stacking) and reusable special
+  abilities with range, target validation, area damage, healing and cooldowns.
+  `scripts/components/combat_faction.gd` and
+  `scripts/components/combat_targeting.gd` provide the faction relationships and
+  nearest/area hostile queries used by units and abilities.
 - `scripts/component_style.gd` — shared runtime visual tuning for the equipment
   components.
 - `scripts/component_setup.gd` — shared per-instance material duplication for

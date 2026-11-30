@@ -1,11 +1,6 @@
-extends Node3D
-## Damageable flying Storm Mantis moved by the shared enemy navigator.
-## The Arc Launcher finds it through the "enemies" group and calls take_damage().
+extends "res://scripts/components/combat_unit.gd"
 
-signal health_changed(current: float, maximum: float)
-signal defeated
-
-const ENEMY_GROUP := &"enemies"
+const FactionScript = preload("res://scripts/components/combat_faction.gd")
 const NavigatorScript = preload("res://scripts/components/enemy_navigator.gd")
 const LIGHTNING_COLORS := [Color("bfe8ff"), Color("4aa8ff")]
 const LIGHTNING_SEGMENTS := 7
@@ -19,19 +14,10 @@ const LIGHTNING_CORE_WIDTH := 0.009
 			_light.visible = value
 			if not value:
 				_lightning_mesh.clear_surfaces()
-@export_range(0.1, 20.0) var travel_speed := 4.0
 @export_range(0.0, 8.0) var hover_height := 2.2
 @export_range(0.0, 1.0) var bob_amplitude := 0.16
 @export_range(0.0, 6.0) var bob_speed := 1.6
-@export var max_health := 80.0
-@export var health := 80.0
-@export var aim_height := 0.0
 
-var _player: AnimationPlayer
-var _idle_clip := &""
-var _flight_clip := &""
-var _navigator: Node
-var _defeated := false
 var _bob_time := 0.0
 var _lightning_tick := 0.0
 var _lightning_mesh := ImmediateMesh.new()
@@ -40,46 +26,22 @@ var _wing_points: Array[Vector3] = []
 @onready var _light: OmniLight3D = $StormLight
 @onready var _sparks: CPUParticles3D = $ElectricSparks
 
+func _init() -> void:
+	faction = FactionScript.ENEMY
+	max_health = 80.0
+	health = 80.0
+	travel_speed = 4.0
+	flying = true
+	aim_height = 0.0
+	attack_damage = 4.0
+	attack_interval = 1.5
+	attack_range = 3.2
+
 func _ready() -> void:
 	_rng.randomize()
-	max_health = maxf(max_health, 1.0)
-	health = clampf(health, 0.0, max_health)
-	add_to_group(ENEMY_GROUP)
 	_setup_lightning()
-	_setup_animation()
 	_setup_navigation()
-	_sync_animation()
-
-func is_traveling() -> bool:
-	return _navigator != null and _navigator.is_moving()
-
-func is_alive() -> bool:
-	return not _defeated and health > 0.0
-
-func get_aim_position() -> Vector3:
-	return to_global(Vector3(0.0, aim_height, 0.0))
-
-func take_damage(amount: float) -> void:
-	if _defeated or amount <= 0.0:
-		return
-	health = maxf(0.0, health - amount)
-	health_changed.emit(health, max_health)
-	if health <= 0.0:
-		_defeat()
-
-func _defeat() -> void:
-	if _defeated:
-		return
-	_defeated = true
-	if _navigator != null:
-		_navigator.stop()
-	lightning_enabled = false
-	_sparks.emitting = false
-	if _player != null:
-		_player.stop()
-	remove_from_group(ENEMY_GROUP)
-	defeated.emit()
-	queue_free()
+	super._ready()
 
 func _setup_lightning() -> void:
 	_wing_points = [
@@ -105,46 +67,30 @@ func _setup_lightning() -> void:
 	add_child(mesh_instance)
 	_light.visible = lightning_enabled
 
-func _setup_animation() -> void:
-	_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if _player == null:
-		return
-	for clip in _player.get_animation_list():
-		if clip.ends_with("Idle") or clip.ends_with("Flight"):
-			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-		if clip.ends_with("Idle"):
-			_idle_clip = clip
-		elif clip.ends_with("Flight"):
-			_flight_clip = clip
-	if _idle_clip != &"":
-		_player.play(_idle_clip)
-
 func _setup_navigation() -> void:
-	_navigator = get_node_or_null("Navigator")
-	if _navigator == null:
-		_navigator = NavigatorScript.new()
-		_navigator.name = "Navigator"
-		_navigator.flying = true
-		_navigator.hover_height = hover_height
-		_navigator.bob_amplitude = bob_amplitude
-		_navigator.bob_speed = bob_speed
-		add_child(_navigator)
-	_navigator.state_changed.connect(_on_navigation_state_changed)
+	var navigator := get_node_or_null("Navigator")
+	if navigator == null:
+		navigator = NavigatorScript.new()
+		navigator.name = "Navigator"
+		navigator.set("flying", true)
+		navigator.set("hover_height", hover_height)
+		navigator.set("bob_amplitude", bob_amplitude)
+		navigator.set("bob_speed", bob_speed)
+		navigator.set("attack_damage", attack_damage)
+		navigator.set("attack_interval", attack_interval)
+		navigator.set("attack_range", attack_range)
+		add_child(navigator)
 
-func _on_navigation_state_changed(_state: StringName) -> void:
-	_sync_animation()
+func _animation_clip_aliases() -> Dictionary:
+	return {"movement": ["Flight"]}
+
+func _on_unit_death() -> void:
+	lightning_enabled = false
+	_sparks.emitting = false
 
 func _process(delta: float) -> void:
 	_bob_time += delta * bob_speed
 	_update_lightning(delta)
-
-func _sync_animation() -> void:
-	if _player == null:
-		return
-	var active: bool = _navigator != null and (_navigator.is_moving() or _navigator.is_attacking())
-	var clip := _flight_clip if active else _idle_clip
-	if clip != &"" and _player.current_animation != clip:
-		_player.play(clip)
 
 func _update_lightning(delta: float) -> void:
 	if not lightning_enabled:

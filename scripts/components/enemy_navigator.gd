@@ -147,6 +147,8 @@ func _request_route() -> void:
 func _follow_path(delta: float) -> void:
 	var remaining := delta
 	var speed := _move_speed()
+	if speed <= 0.001:
+		return
 	while remaining > 0.0 and _path_index < _path.size():
 		var target := _path[_path_index]
 		var flat_target := Vector3(target.x, _actor.global_position.y, target.z)
@@ -194,8 +196,13 @@ func _update_attack(delta: float) -> void:
 	_attack_timer -= delta
 	if _attack_timer > 0.0:
 		return
-	_attack_timer = attack_interval
-	if attack_damage > 0.0:
+	var interval := attack_interval
+	if _actor != null and _actor.has_method("get_effective_cooldown_rate"):
+		interval /= maxf(float(_actor.call("get_effective_cooldown_rate")), 0.01)
+	_attack_timer = interval
+	if _actor != null and _actor.has_method("perform_basic_attack"):
+		_actor.call("perform_basic_attack", target, attack_damage)
+	elif attack_damage > 0.0:
 		var health := _health_for(target)
 		if health != null:
 			health.take_damage(attack_damage, _actor)
@@ -222,9 +229,11 @@ func _health_for(target: Node3D) -> Node:
 	return component
 
 func _move_speed() -> float:
+	if _actor != null and _actor.has_method("get_effective_move_speed"):
+		return maxf(0.0, float(_actor.call("get_effective_move_speed")))
 	if _actor != null and "travel_speed" in _actor:
-		return maxf(0.1, float(_actor.get("travel_speed")))
-	return move_speed
+		return maxf(0.0, float(_actor.get("travel_speed")))
+	return maxf(0.0, move_speed)
 
 func _separation_vector() -> Vector3:
 	if separation_radius <= 0.0:
@@ -259,6 +268,8 @@ func _separation_vector() -> Vector3:
 
 func _apply_separation(delta: float) -> void:
 	if separation_radius <= 0.0 or separation_speed <= 0.0:
+		return
+	if _actor != null and _actor.has_method("is_stunned") and bool(_actor.call("is_stunned")):
 		return
 	var push := _separation_vector()
 	if push.length_squared() < 0.000001:
