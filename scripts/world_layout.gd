@@ -5,7 +5,15 @@ extends RefCounted
 
 const Metadata = preload("res://scripts/metadata.gd")
 const OUTPOST_SCENE := "res://scenes/outpost.tscn"
-const EQUIPMENT_NODES := ["NavigationBeacon", "CommunicationsArray", "ArcLauncher", "ShieldGenerator", "PortalGate", "AetherRelay", "SunfallArray"]
+const EQUIPMENT_NODES := [
+	"NavigationBeacon", "CommunicationsArray", "CommunicationsAntenna", "CommunicationsAntenna02",
+	"ArcLauncher", "ArcLauncher02", "ArcLauncher03", "ArcLauncher04", "ArcLauncher05",
+	"ShieldGenerator", "ShieldGenerator02", "ShieldGenerator03",
+	"PortalGate", "AetherRelay", "AetherRelay02",
+	"SunfallArray", "SunfallArray02",
+	"PortSolarArray", "StarboardSolarArray", "SolarArray03", "SolarArray04", "SolarArray05", "SolarArray06",
+	"ServiceCrate01", "ServiceCrate02", "ServiceCrate03", "ServiceCrate04",
+]
 const REQUIRED_EQUIPMENT_NODES := ["NavigationBeacon", "CommunicationsArray"]
 
 const CORE := Vector3(0, 0, -.65)

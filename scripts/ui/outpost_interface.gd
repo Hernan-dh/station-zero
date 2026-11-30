@@ -129,6 +129,8 @@ func _bind_scene_controls() -> void:
 	var groups := [
 		&"navigation_beacons", &"communications_arrays", &"comms_antennas",
 		&"solar_arrays", &"material_storage", &"fortifications", &"habitat",
+		&"defense_turrets", &"shield_generators", &"sunfall_arrays",
+		&"aether_relays", &"portal_gates",
 	]
 	for group in groups:
 		for node in get_tree().get_nodes_in_group(group):
