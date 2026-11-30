@@ -1,7 +1,7 @@
 extends Node
-## Sends enemy waves in from the invisible battlefield lanes. Each enemy uses
-## the lane's Path3D, so arrivals can come from any direction around the
-## outpost instead of a small set of authored roads.
+## Sends enemy waves from spawn markers around the battlefield. Each enemy then
+## finds its own dynamic route through the shared navigation grid, so arrivals
+## come from any direction instead of following a fixed spline.
 
 const MireBruteScene = preload("res://scenes/mire_brute.tscn")
 const StormMantisScene = preload("res://scenes/storm_mantis.tscn")
@@ -62,9 +62,10 @@ func _spawn_enemy(lane: Node3D) -> void:
 	var enemy := (StormMantisScene if mantis else MireBruteScene).instantiate() as Node3D
 	_counter += 1
 	enemy.name = ("StormMantisWave%03d" if mantis else "MireBruteWave%03d") % _counter
-	enemy.set("approach_path", NodePath("../EnemyPath"))
 	if mantis:
 		enemy.set("travel_speed", _rng.randf_range(storm_mantis_speed.x, storm_mantis_speed.y))
 	else:
 		enemy.set("travel_speed", _rng.randf_range(mire_brute_speed.x, mire_brute_speed.y))
+	var spawn := lane.get_node_or_null("EnemySpawn") as Node3D
 	lane.add_child(enemy)
+	enemy.global_position = spawn.global_position if spawn != null else lane.global_position

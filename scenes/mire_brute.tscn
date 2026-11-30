@@ -1,7 +1,8 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/models/mire_brute.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/components/mire_brute.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/components/enemy_navigator.gd" id="3_nav"]
 
 [sub_resource type="Gradient" id="CloudFalloff"]
 offsets = PackedFloat32Array(0, 0.35, 1)
@@ -77,6 +78,13 @@ light_color = Color(0.46, 1, 0.04, 1)
 light_energy = 0.5
 omni_range = 3.4
 omni_attenuation = 1.6
+
+[node name="Navigator" type="Node" parent="."]
+script = ExtResource("3_nav")
+ground_offset = 0.14
+attack_damage = 6.0
+attack_interval = 1.5
+attack_range = 3.0
 
 [node name="SelectionBody" type="StaticBody3D" parent="."]
 collision_mask = 0

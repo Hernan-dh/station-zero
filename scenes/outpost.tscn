@@ -70,7 +70,7 @@ sunfall_array = NodePath("../SunfallArray")
 
 [node name="MoonSurface" parent="." instance=ExtResource("8_moon")]
 
-[node name="Habitat" parent="." instance=ExtResource("9_habitat")]
+[node name="Habitat" parent="." groups=["habitat"] instance=ExtResource("9_habitat")]
 
 [node name="PortSolarArray" parent="." instance=ExtResource("10_solar")]
 transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, -2.6, 0.3, -4.35)
@@ -119,8 +119,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.66, 5)
 
 [node name="MireBrute" parent="." instance=ExtResource("23_mire")]
 transform = Transform3D(-0.957589, 0, 0.288144, 0, 1, 0, -0.288144, 0, -0.957589, 2.8616488, 0.14, -44.616486)
-approach_path = NodePath("../Battlefield/AttackLanes/AttackLane00/EnemyPath")
 
 [node name="StormMantis" parent="." instance=ExtResource("24_mantis")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36.7807, 0.14, 17.707912)
-approach_path = NodePath("../Battlefield/AttackLanes/AttackLane08/EnemyPath")

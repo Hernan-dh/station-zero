@@ -1,11 +1,12 @@
 extends "res://scripts/tools/moon_kit.gd"
-## Bake the open lunar battlefield and its invisible attack lanes as one
+## Bake the open lunar battlefield and its perimeter enemy spawn markers as one
 ## self-contained scene:
 ## godot --headless --path . --script res://scripts/tools/build_battlefield.gd
 ## Everything is assembled and packed in memory; no intermediate source scene
 ## or hand-written .tscn text is needed.
 
 const DIRECTOR_SCRIPT := "res://scripts/components/battlefield_director.gd"
+const NAVIGATION_SCRIPT := "res://scripts/components/battlefield_navigation.gd"
 
 func _initialize() -> void:
 	rng.seed = TerrainStyle.SEED
@@ -44,18 +45,15 @@ func build_battlefield() -> Node3D:
 		lane.name = "AttackLane%02d" % index
 		lane.add_to_group("enemy_approaches", true)
 		attach(lanes, lane, lane.name)
-		var path := Path3D.new()
-		var curve := Curve3D.new()
-		for point in route:
-			curve.add_point(point)
-		path.curve = curve
-		attach(lane, path, "EnemyPath")
 		var spawn := Marker3D.new()
 		spawn.position = route[0]
 		attach(lane, spawn, "EnemySpawn")
 		var arrival := Marker3D.new()
 		arrival.position = route[route.size() - 1]
 		attach(lane, arrival, "Arrival")
+	var navigation := Node3D.new()
+	navigation.set_script(load(NAVIGATION_SCRIPT))
+	attach(root, navigation, "Navigation")
 	var director := Node.new()
 	director.set_script(load(DIRECTOR_SCRIPT))
 	attach(root, director, "WaveDirector")

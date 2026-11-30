@@ -1,12 +1,12 @@
 extends Node3D
-## Damageable flying Storm Mantis that patrols an existing enemy approach.
+## Damageable flying Storm Mantis moved by the shared enemy navigator.
 ## The Arc Launcher finds it through the "enemies" group and calls take_damage().
 
 signal health_changed(current: float, maximum: float)
 signal defeated
 
-const APPROACH_GROUP := &"enemy_approaches"
 const ENEMY_GROUP := &"enemies"
+const NavigatorScript = preload("res://scripts/components/enemy_navigator.gd")
 const LIGHTNING_COLORS := [Color("bfe8ff"), Color("4aa8ff")]
 const LIGHTNING_SEGMENTS := 7
 const LIGHTNING_WIDTH := 0.022
@@ -19,7 +19,6 @@ const LIGHTNING_CORE_WIDTH := 0.009
 			_light.visible = value
 			if not value:
 				_lightning_mesh.clear_surfaces()
-@export var approach_path: NodePath
 @export_range(0.1, 20.0) var travel_speed := 4.0
 @export_range(0.0, 8.0) var hover_height := 2.2
 @export_range(0.0, 1.0) var bob_amplitude := 0.16
@@ -31,11 +30,7 @@ const LIGHTNING_CORE_WIDTH := 0.009
 var _player: AnimationPlayer
 var _idle_clip := &""
 var _flight_clip := &""
-var _path: Path3D
-var _curve: Curve3D
-var _length := 0.0
-var _distance := 0.0
-var _traveling := false
+var _navigator: Node
 var _defeated := false
 var _bob_time := 0.0
 var _lightning_tick := 0.0
@@ -52,10 +47,11 @@ func _ready() -> void:
 	add_to_group(ENEMY_GROUP)
 	_setup_lightning()
 	_setup_animation()
-	_setup_path()
+	_setup_navigation()
+	_sync_animation()
 
 func is_traveling() -> bool:
-	return _traveling
+	return _navigator != null and _navigator.is_moving()
 
 func is_alive() -> bool:
 	return not _defeated and health > 0.0
@@ -75,7 +71,8 @@ func _defeat() -> void:
 	if _defeated:
 		return
 	_defeated = true
-	_traveling = false
+	if _navigator != null:
+		_navigator.stop()
 	lightning_enabled = false
 	_sparks.emitting = false
 	if _player != null:
@@ -122,82 +119,30 @@ func _setup_animation() -> void:
 	if _idle_clip != &"":
 		_player.play(_idle_clip)
 
-func _setup_path() -> void:
-	_path = _resolve_path()
-	if _path == null or _path.curve == null:
-		return
-	_curve = _path.curve
-	_length = _curve.get_baked_length()
-	if _length <= 0.0:
-		_curve = null
-		return
-	_distance = 0.0
-	_traveling = true
-	_place_on_path()
+func _setup_navigation() -> void:
+	_navigator = get_node_or_null("Navigator")
+	if _navigator == null:
+		_navigator = NavigatorScript.new()
+		_navigator.name = "Navigator"
+		_navigator.flying = true
+		_navigator.hover_height = hover_height
+		_navigator.bob_amplitude = bob_amplitude
+		_navigator.bob_speed = bob_speed
+		add_child(_navigator)
+	_navigator.state_changed.connect(_on_navigation_state_changed)
+
+func _on_navigation_state_changed(_state: StringName) -> void:
 	_sync_animation()
-
-func _resolve_path() -> Path3D:
-	if not approach_path.is_empty():
-		var configured := get_node_or_null(approach_path)
-		if configured is Path3D:
-			return configured
-		if configured != null:
-			var nested := configured.get_node_or_null("EnemyPath") as Path3D
-			if nested != null:
-				return nested
-	return _nearest_approach_path()
-
-func _nearest_approach_path() -> Path3D:
-	var candidates: Array[Path3D] = []
-	for approach in get_tree().get_nodes_in_group(APPROACH_GROUP):
-		if approach is Node3D:
-			var path := (approach as Node3D).get_node_or_null("EnemyPath") as Path3D
-			if path != null:
-				candidates.append(path)
-	if candidates.is_empty():
-		for node in get_tree().root.find_children("EnemyPath", "Path3D", true, false):
-			if node is Path3D:
-				candidates.append(node)
-	var nearest: Path3D
-	var nearest_distance := INF
-	for path in candidates:
-		if path.curve == null or path.curve.point_count == 0:
-			continue
-		var local_point := path.to_local(global_position)
-		var offset := path.curve.get_closest_offset(local_point)
-		var distance := local_point.distance_squared_to(path.curve.sample_baked(offset))
-		if distance < nearest_distance:
-			nearest_distance = distance
-			nearest = path
-	return nearest
 
 func _process(delta: float) -> void:
 	_bob_time += delta * bob_speed
-	if _traveling and _curve != null:
-		_distance = minf(_length, _distance + travel_speed * delta)
-		if _distance >= _length:
-			_traveling = false
-			_sync_animation()
-	_place_on_path()
 	_update_lightning(delta)
-
-func _place_on_path() -> void:
-	if _curve == null:
-		return
-	var local_position := _curve.sample_baked(_distance)
-	var base_position := _path.global_transform * local_position
-	var before := _curve.sample_baked(maxf(_distance - 0.05, 0.0))
-	var after := _curve.sample_baked(minf(_distance + 0.05, _length))
-	var direction := _path.global_transform.basis * (after - before)
-	var flat_direction := Vector3(direction.x, 0.0, direction.z)
-	global_position = base_position + Vector3(0.0, hover_height + sin(_bob_time) * bob_amplitude, 0.0)
-	if flat_direction.length_squared() > 0.000001:
-		look_at(global_position + flat_direction.normalized(), Vector3.UP)
 
 func _sync_animation() -> void:
 	if _player == null:
 		return
-	var clip := _flight_clip if _traveling else _idle_clip
+	var active: bool = _navigator != null and (_navigator.is_moving() or _navigator.is_attacking())
+	var clip := _flight_clip if active else _idle_clip
 	if clip != &"" and _player.current_animation != clip:
 		_player.play(clip)
 

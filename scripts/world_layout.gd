@@ -13,7 +13,8 @@ const ENTRANCES := {"Left": -PI / 2, "Right": PI / 2, "Rear": PI}
 const GATE_OUTER := {"Left": 7.85, "Right": 7.85, "Rear": 6.45}
 
 ## The playable battlefield is a broad open shelf, not a set of authored roads.
-## Lanes are invisible spawn-to-outpost routes used only by enemy movement.
+## Lanes are perimeter spawn positions; runtime navigation finds the path from
+## there to the habitat and around whatever the player builds.
 const BATTLEFIELD_RADIUS := 74.0
 const BATTLEFIELD_CAMERA_LIMIT := 72.0
 const SPAWN_RADIUS := 66.0

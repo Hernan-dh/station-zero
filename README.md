@@ -46,14 +46,24 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 
 ### Shared modules
 
-- `scripts/world_layout.gd` — shared outpost, battlefield extent and attack-lane
-  layout used by the terrain generators. Equipment placement is read from the
-  saved main scene, which remains the single source of truth for object
-  transforms; lanes are invisible spawn-to-outpost routes, not roads.
+- `scripts/world_layout.gd` — shared outpost, battlefield extent and
+  perimeter-spawn layout used by the terrain generators. Equipment placement is
+  read from the saved main scene, which remains the single source of truth for
+  object transforms; lanes are spawn positions around the perimeter, not roads.
 - `scripts/terrain_style.gd` — terrain seeds, clearing/obstacle tuning, terrain
   colours, material settings and decoration counts used by the generators.
-- `scripts/components/battlefield_director.gd` — sends enemy waves in along the
-  invisible perimeter lanes, so arrivals can come from any direction.
+- `scripts/components/battlefield_director.gd` — sends enemy waves in from
+  spawn markers around the perimeter, so arrivals can come from any direction.
+- `scripts/components/battlefield_navigation.gd` — runtime navigation grid over
+  the whole battlefield. It samples terrain collision, subtracts building and
+  fortification collision, tracks walkable regions and refreshes itself when the
+  environment changes. Routes either reach the habitat or point at the structure
+  blocking the way. Add future buildings to the `display_name` contract or to
+  the `navigation_obstacles` / `defenses` groups so they are included.
+- `scripts/components/enemy_navigator.gd` — reusable ground and flight movement
+  for enemy scenes. Actors keep their own speed, animation and combat stats; the
+  navigator handles path following, terrain height, flight clearance, turning
+  and attacks on blocking structures.
 - `scripts/component_style.gd` — shared runtime visual tuning for the equipment
   components.
 - `scripts/component_setup.gd` — shared per-instance material duplication for
@@ -119,10 +129,11 @@ terrain and cliff meshes are saved as compressed external resources under
 materials are shared external resources in `resources/moon/materials/`, so the
 generators and baked scenes reference the same materials.
 
-`build_battlefield.gd` also saves `scenes/battlefield.tscn`, which contains the
-invisible attack lanes used by enemy movement and a `WaveDirector` that sends
-waves in from lanes around the perimeter. There are no road ribbons, guide
-posts, approach labels or fixed defensive build sites. Re-run `bake_picking.gd`
+`build_battlefield.gd` also saves `scenes/battlefield.tscn`, which contains
+perimeter spawn markers, the runtime navigation node and a `WaveDirector` that
+sends waves in from around the perimeter. There are no road ribbons, guide
+posts, approach labels, fixed paths or fixed defensive build sites. Re-run
+`bake_picking.gd`
 after changing outpost geometry, saved transforms or selection metadata; see
 `resources/picking/README.md`.
 
