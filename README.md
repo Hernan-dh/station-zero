@@ -110,7 +110,9 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 - `scripts/components/enemy_navigator.gd` — reusable ground and flight locomotion
   for units that use the battlefield grid. Actors keep their own speed; the
   navigator handles path following, terrain height, flight clearance, turning and
-  local separation. Combat logic is deliberately absent: the unit controller
+  local separation. Its `forward_axis` export says which local direction the
+  model faces, so units turn their model toward travel and their target rather
+  than moving backwards. Combat logic is deliberately absent: the unit controller
   chooses a target, and the navigator only closes to the attack range when asked.
   Attack cooldowns and damage never run in the navigator.
 - `scripts/components/unit_animation.gd` — the common Idle, Movement, Attack and

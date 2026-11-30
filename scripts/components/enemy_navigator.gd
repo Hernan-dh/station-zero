@@ -11,6 +11,9 @@ extends Node
 signal state_changed(state: StringName)
 
 enum State { IDLE, MOVING, ATTACKING, BLOCKED }
+## The direction the unit model faces in its own local space. The navigator
+## rotates the actor so this axis points along travel or at the attack target.
+enum ForwardAxis { POSITIVE_Z, NEGATIVE_Z, POSITIVE_X, NEGATIVE_X }
 
 const NAV_GROUP := &"battlefield_navigation"
 const ENEMY_GROUP := &"enemies"
@@ -31,6 +34,7 @@ const IDLE := &"idle"
 @export_range(0.1, 8.0) var repath_interval := 0.9
 @export_range(0.05, 3.0) var waypoint_distance := 0.45
 @export_range(1.0, 30.0) var turn_speed := 10.0
+@export var forward_axis: ForwardAxis = ForwardAxis.NEGATIVE_Z
 @export_range(0.0, 6.0) var separation_radius := 1.5
 @export_range(0.0, 8.0) var separation_speed := 2.2
 
@@ -339,9 +343,23 @@ func _face(direction: Vector3) -> void:
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if flat.length_squared() <= 0.000001:
 		return
-	var desired := atan2(flat.x, flat.z)
+	var desired := atan2(flat.x, flat.z) - _forward_yaw_offset()
 	var current := _actor.rotation.y
+	# Keep the turn in the shortest direction when the desired angle wraps.
+	desired = current + wrapf(desired - current, -PI, PI)
 	_actor.rotation.y = rotate_toward(current, desired, deg_to_rad(turn_speed) * get_physics_process_delta_time())
+
+## Yaw of the model's local forward axis, measured the same way as atan2(x, z).
+func _forward_yaw_offset() -> float:
+	match forward_axis:
+		ForwardAxis.NEGATIVE_Z:
+			return PI
+		ForwardAxis.POSITIVE_X:
+			return PI * 0.5
+		ForwardAxis.NEGATIVE_X:
+			return -PI * 0.5
+		_:
+			return 0.0
 
 func _actor_rids() -> Array[RID]:
 	var result: Array[RID] = []
