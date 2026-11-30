@@ -2,11 +2,12 @@
 
 Based on the Mire Brute panel in `references/sz_concept_5.png`.
 
-- Place `res://scenes/mire_brute.tscn` for the complete presentation: rigged geometry, idle animation, toxin vapor, green fill light, and selection shapes. The outpost instance starts at the rear approach spawn and walks to the habitat arrival.
+- Place `res://scenes/mire_brute.tscn` for the complete presentation: rigged geometry, Idle, movement, attack and death animations, toxin vapor, green fill light, and selection shapes. The survival waves spawn it around the battlefield perimeter and the shared navigator walks it toward the outpost.
 - Use `res://scenes/models/mire_brute.tscn` for geometry alone. The scene faces local -Z; its feet rest at Y = 0. The source GLB faces +Z and is corrected by the wrapper.
-- The nine-bone skeleton has rigid weights so stone armor keeps its shape. `Idle` and `Lumber` are looping clips. The component follows the existing rear `EnemyPath` from spawn to destination, faces the direction of travel, plays `Lumber` while moving, and settles to `Idle` when it stops. Set `approach_path` to follow another approach or leave it empty to use the nearest one.
-- The component joins the `enemies` group and exposes `health`, `max_health`, `take_damage(amount)`, `is_alive()` and `get_aim_position()`, so automatic defenses such as the Arc Launcher can target it. Defeated brutes stop moving, switch off their vapor, emit `defeated` and are removed from the scene.
-- Toggle the component's `vapor_enabled` property to stop emission. The vapor uses CPU particles and works with the project's Compatibility renderer.
+- The nine-bone skeleton has rigid weights so stone armor keeps its shape. The clips are `Idle`, `Lumber` (movement), `Attack` and `Death`. `Idle` and `Lumber` loop; `Attack` is a two-armed slam whose contact matches the shared unit animation's impact event, and `Death` topples the brute forward before it is removed.
+- Placement uses the shared `combat_unit.gd` contract: health and death, faction groups, target queries, status effects, ability cooldowns and the common Idle, Movement, Attack and Death state machine. Melee damage is deferred until the attack animation reports its impact.
+- The `Toxic Vapor` ability pulses area damage against nearby hostile units on its own cooldown while the vapor is emitting. Toggle the component's `vapor_enabled` property to stop both the particles and the pulses. The vapor uses CPU particles and works with the project's Compatibility renderer.
+- The component joins the `enemies` group and exposes `health`, `max_health`, `take_damage(amount)`, `is_alive()` and `get_aim_position()`, so automatic defenses such as the Arc Launcher can target it. Defeated brutes stop moving, switch off their vapor, emit `defeated` and play their death animation.
 - Blender source is in `source/mire_brute.blend`. That directory has `.gdignore` so Godot imports only the exported GLB.
 
 Rebuild from the project root using the installed Blender:

@@ -236,28 +236,146 @@ mod=mesh.modifiers.new('Rigid carapace skin','ARMATURE'); mod.object=rig
 mesh.parent=rig
 for b in rig.pose.bones: b.rotation_mode='XYZ'
 scene=bpy.context.scene; scene.render.fps=24
-# Two named reusable clips, baked to glTF by NLA tracks.
-for clip,duration in [('Idle',96),('Lumber',48)]:
+
+
+def smooth(t):
+    t=max(0.0,min(1.0,t))
+    return t*t*(3.0-2.0*t)
+
+
+def mix(a,b,t):
+    return a+(b-a)*t
+
+
+def attack_pose(p):
+    # Wind up, then a fast two-armed slam timed to the shared impact event at
+    # 38% of the clip, then recover to the resting stance.
+    if p<.30:
+        k=smooth(p/.30)
+        return {
+            'chest':(-.16*k,.10*k,0.0),
+            'hips':(.10*k,0.0,0.0),
+            'head':(-.14*k,0.0,-.06*k),
+            'jaw':(.30*k,0.0,0.0),
+            'arm_x':mix(0.0,-1.20,k),
+            'root_z':.055*k,
+            'leg_x':mix(0.0,.10,k),
+        }
+    if p<.38:
+        k=smooth((p-.30)/.08)
+        return {
+            'chest':(mix(-.16,.40,k),mix(.10,-.12,k),0.0),
+            'hips':(mix(.10,-.12,k),0.0,0.0),
+            'head':(mix(-.14,.20,k),0.0,mix(-.06,.05,k)),
+            'jaw':(mix(.30,.05,k),0.0,0.0),
+            'arm_x':mix(-1.20,1.05,k),
+            'root_z':mix(.055,-.12,k),
+            'leg_x':mix(.10,-.08,k),
+        }
+    k=smooth((p-.38)/.62)
+    return {
+        'chest':(mix(.40,0.0,k),mix(-.12,0.0,k),0.0),
+        'hips':(mix(-.12,0.0,k),0.0,0.0),
+        'head':(mix(.20,0.0,k),0.0,mix(.05,0.0,k)),
+        'jaw':(mix(.05,.035,k),0.0,0.0),
+        'arm_x':mix(1.05,0.0,k),
+        'root_z':mix(-.12,0.0,k),
+        'leg_x':mix(-.08,0.0,k),
+    }
+
+
+def death_pose(p):
+    # Reel back, then topple the whole rig forward onto its face and settle with
+    # limp limbs. The root is lifted slightly so the skull rests on the ground
+    # instead of sinking through it.
+    if p<.16:
+        k=smooth(p/.16)
+        return {
+            'root':(-.12*k,0.0,.05*k),
+            'root_lift':.02*k,
+            'chest':(-.24*k,0.0,.04*k),
+            'head':(-.22*k,0.0,0.0),
+            'jaw':(.24*k,0.0,0.0),
+            'arm_x':-.35*k,
+            'leg_x':.08*k,
+        }
+    if p<.58:
+        k=smooth((p-.16)/.42)
+        return {
+            'root':(mix(-.12,.98,k),0.0,mix(.05,.18,k)),
+            'root_lift':mix(.02,.18,k),
+            'chest':(mix(-.24,.30,k),0.0,mix(.04,0.0,k)),
+            'head':(mix(-.22,.34,k),0.0,0.0),
+            'jaw':(mix(.24,.10,k),0.0,0.0),
+            'arm_x':mix(-.35,-.55,k),
+            'leg_x':mix(.08,.30,k),
+        }
+    k=smooth((p-.58)/.42)
+    bounce=math.sin(k*math.pi)*.035
+    return {
+        'root':(mix(.98,1.02-bounce,1.0),0.0,mix(.18,.22,1.0)),
+        'root_lift':mix(.18,.20,1.0),
+        'chest':(mix(.30,.16,k),0.0,0.0),
+        'head':(mix(.34,.22,k),0.0,0.0),
+        'jaw':(mix(.10,.16,k),0.0,0.0),
+        'arm_x':mix(-.55,-.72,k),
+        'leg_x':mix(.30,.20,k),
+    }
+
+
+# Four named reusable clips, baked to glTF by NLA tracks.
+for clip,duration in [('Idle',96),('Lumber',48),('Attack',36),('Death',60)]:
     rig.animation_data_create(); rig.animation_data.action=None
     action=bpy.data.actions.new(clip); rig.animation_data.action=action
-    for f in range(1,duration+2,4):
+    step=4 if clip in ('Idle','Lumber') else 2
+    for f in range(1,duration+2,step):
         t=(f-1)/duration*math.tau
+        p=(f-1)/duration
+        pose=None if clip in ('Idle','Lumber') else (attack_pose(p) if clip=='Attack' else death_pose(p))
         for name in bones:
-            p=rig.pose.bones[name]; p.rotation_euler=(0,0,0); p.location=(0,0,0)
+            pbone=rig.pose.bones[name]
+            pbone.rotation_euler=(0,0,0); pbone.location=(0,0,0); pbone.scale=(1,1,1)
             if clip=='Idle':
-                if name=='chest': p.scale=(1+.012*math.sin(t),1+.012*math.sin(t),1+.018*math.sin(t))
-                if name=='head': p.rotation_euler.x=.018*math.sin(t+.5)
-                if name=='jaw': p.rotation_euler.x=.035+.028*math.sin(t+.4)
-            else:
-                if name=='chest': p.location.z=.055*math.cos(t*2); p.rotation_euler.y=.035*math.sin(t)
+                if name=='chest': pbone.scale=(1+.012*math.sin(t),1+.012*math.sin(t),1+.018*math.sin(t))
+                if name=='hips': pbone.rotation_euler.x=.012*math.sin(t+.2)
+                if name=='head': pbone.rotation_euler.x=.018*math.sin(t+.5)
+                if name=='jaw': pbone.rotation_euler.x=.035+.028*math.sin(t+.4)
+                if name.startswith(('arm','leg')): pbone.rotation_euler.x=.015*math.sin(t+.3)
+            elif clip=='Lumber':
+                if name=='chest':
+                    pbone.location.z=.055*math.cos(t*2)
+                    pbone.rotation_euler.x=.04*math.sin(t*2)
+                    pbone.rotation_euler.y=.035*math.sin(t)
+                if name=='hips':
+                    pbone.rotation_euler.x=.03*math.cos(t*2)
+                    pbone.rotation_euler.y=.05*math.sin(t)
                 if name.startswith(('arm','leg')):
                     phase=0 if name.endswith('L') else math.pi
                     if name.startswith('leg'): phase+=math.pi
-                    p.rotation_euler.x=.12*math.sin(t+phase)
-                if name=='head': p.rotation_euler.x=.035*math.cos(t*2)
-            p.keyframe_insert('rotation_euler',frame=f,group=name)
-            p.keyframe_insert('location',frame=f,group=name)
-            p.keyframe_insert('scale',frame=f,group=name)
+                    pbone.rotation_euler.x=.18*math.sin(t+phase)
+                    if name.startswith('arm'): pbone.rotation_euler.z=.06*math.sin(t+phase)
+                if name=='head': pbone.rotation_euler.x=.035*math.cos(t*2)
+                if name=='jaw': pbone.rotation_euler.x=.03*math.sin(t*2)
+            elif clip=='Attack':
+                if name=='chest': pbone.rotation_euler=pose['chest']
+                if name=='hips': pbone.rotation_euler=pose['hips']
+                if name=='head': pbone.rotation_euler=pose['head']
+                if name=='jaw': pbone.rotation_euler=pose['jaw']
+                if name.startswith('arm'):
+                    pbone.rotation_euler.x=pose['arm_x']
+                    pbone.rotation_euler.z=(-.06 if name.endswith('L') else .06)*abs(pose['arm_x'])
+                if name.startswith('leg'): pbone.rotation_euler.x=pose['leg_x']
+                if name=='root': pbone.location.z=pose['root_z']
+            else:
+                if name=='root': pbone.rotation_euler=pose['root']; pbone.location.y=pose['root_lift']
+                if name=='chest': pbone.rotation_euler=pose['chest']
+                if name=='head': pbone.rotation_euler=pose['head']
+                if name=='jaw': pbone.rotation_euler=pose['jaw']
+                if name.startswith('arm'): pbone.rotation_euler.x=pose['arm_x']
+                if name.startswith('leg'): pbone.rotation_euler.x=pose['leg_x']
+            pbone.keyframe_insert('rotation_euler',frame=f,group=name)
+            pbone.keyframe_insert('location',frame=f,group=name)
+            pbone.keyframe_insert('scale',frame=f,group=name)
     track=rig.animation_data.nla_tracks.new(); track.name=clip
     track.strips.new(clip,1,action)
     rig.animation_data.action=None
