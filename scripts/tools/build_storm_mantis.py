@@ -338,20 +338,154 @@ for b in rig.pose.bones:
 
 scene = bpy.context.scene
 scene.render.fps = 24
-wing_bones = [n for n in bones if n.startswith('wing_')]
-leg_bones = [n for n in bones if n.startswith('leg')]
-for clip, duration in [('Idle', 96), ('Flight', 32)]:
+
+
+def smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def mix(a, b, t):
+    return a + (b - a) * t
+
+
+def rest_pose():
+    return {
+        'root_rot': (0.0, 0.0, 0.0),
+        'root_alt': 0.0,
+        'root_z': 0.0,
+        'thorax': (0.0, 0.0, 0.0),
+        'abdomen': (0.0, 0.0, 0.0),
+        'head': (0.0, 0.0, 0.0),
+        'arm_x': -0.15,
+        'arm_z': 0.05,
+        'wing_amp': 0.20,
+        'wing_pitch': 0.0,
+        'leg_x': 0.0,
+    }
+
+
+def attack_pose(p):
+    # Coil back with the scythes raised, snap forward at the shared impact
+    # event (38% of the clip), then settle into the hovering stance.
+    if p < .28:
+        k = smooth(p / .28)
+        return {
+            'root_rot': (0.0, 0.0, 0.0),
+            'root_alt': .10 * k,
+            'root_z': .10 * k,
+            'thorax': (-.18 * k, 0.0, .06 * k),
+            'abdomen': (.18 * k, 0.0, -.10 * k),
+            'head': (-.22 * k, 0.0, .08 * k),
+            'arm_x': mix(-.15, -.95, k),
+            'arm_z': mix(.05, .24, k),
+            'wing_amp': mix(.20, .55, k),
+            'wing_pitch': -.12 * k,
+            'leg_x': .08 * k,
+        }
+    if p < .38:
+        k = smooth((p - .28) / .10)
+        return {
+            'root_rot': (0.0, 0.0, 0.0),
+            'root_alt': mix(.10, -.06, k),
+            'root_z': mix(.10, -.20, k),
+            'thorax': (mix(-.18, .34, k), 0.0, mix(.06, 0.0, k)),
+            'abdomen': (mix(.18, -.14, k), 0.0, mix(-.10, .06, k)),
+            'head': (mix(-.22, .28, k), 0.0, mix(.08, -.02, k)),
+            'arm_x': mix(-.95, 1.10, k),
+            'arm_z': mix(.24, -.09, k),
+            'wing_amp': mix(.55, .24, k),
+            'wing_pitch': mix(-.12, .18, k),
+            'leg_x': mix(.08, -.06, k),
+        }
+    k = smooth((p - .38) / .62)
+    base = rest_pose()
+    base['root_alt'] = mix(-.06, 0.0, k)
+    base['root_z'] = mix(-.20, 0.0, k)
+    base['thorax'] = (mix(.34, 0.0, k), 0.0, 0.0)
+    base['abdomen'] = (mix(-.14, 0.0, k), 0.0, mix(.06, 0.0, k))
+    base['head'] = (mix(.28, 0.0, k), 0.0, mix(-.02, 0.0, k))
+    base['arm_x'] = mix(1.10, -.15, k)
+    base['arm_z'] = mix(-.09, .05, k)
+    base['wing_amp'] = mix(.24, .20, k)
+    base['wing_pitch'] = mix(.18, 0.0, k)
+    base['leg_x'] = mix(-.06, 0.0, k)
+    return base
+
+
+def death_pose(p):
+    # Recoil, tumble forward and drop out of the hover, then settle with limp
+    # wings and legs while the shared unit animation removes the actor.
+    if p < .12:
+        k = smooth(p / .12)
+        return {
+            'root_rot': (-.18 * k, .05 * k, .12 * k),
+            'root_alt': .18 * k,
+            'root_z': .10 * k,
+            'thorax': (-.28 * k, 0.0, .10 * k),
+            'abdomen': (.20 * k, 0.0, -.12 * k),
+            'head': (-.30 * k, 0.0, .10 * k),
+            'arm_x': mix(-.15, -.70, k),
+            'arm_z': mix(.05, .28, k),
+            'wing_amp': mix(.20, .68, k),
+            'wing_pitch': -.20 * k,
+            'leg_x': .10 * k,
+        }
+    if p < .58:
+        k = smooth((p - .12) / .46)
+        return {
+            'root_rot': (mix(-.18, 1.45, k), mix(.05, .70, k), mix(.12, .35, k)),
+            'root_alt': mix(.18, -1.90, k),
+            'root_z': mix(.10, -.25, k),
+            'thorax': (mix(-.28, .20, k), 0.0, mix(.10, 0.0, k)),
+            'abdomen': (mix(.20, -.30, k), 0.0, mix(-.12, .15, k)),
+            'head': (mix(-.30, .25, k), 0.0, mix(.10, 0.0, k)),
+            'arm_x': mix(-.70, -.25, k),
+            'arm_z': mix(.28, .12, k),
+            'wing_amp': mix(.68, .14, k),
+            'wing_pitch': mix(-.20, .42, k),
+            'leg_x': mix(.10, .45, k),
+        }
+    k = smooth((p - .58) / .42)
+    bounce = math.sin(k * math.pi) * .05
+    return {
+        'root_rot': (mix(1.45, 1.58, k), mix(.70, .76, k), mix(.35, .42, k)),
+        'root_alt': mix(-1.90, -2.06, k) + bounce,
+        'root_z': mix(-.25, -.30, k),
+        'thorax': (mix(.20, .14, k), 0.0, 0.0),
+        'abdomen': (mix(-.30, -.22, k), 0.0, mix(.15, .10, k)),
+        'head': (mix(.25, .18, k), 0.0, 0.0),
+        'arm_x': mix(-.25, -.45, k),
+        'arm_z': mix(.12, .05, k),
+        'wing_amp': mix(.14, .03, k),
+        'wing_pitch': mix(.42, .52, k),
+        'leg_x': mix(.45, .30, k),
+    }
+
+
+# Idle and Flight loop; Attack and Death are one-shot clips consumed by the
+# shared unit animation state machine.
+for clip, duration in [('Idle', 96), ('Flight', 32), ('Attack', 36), ('Death', 64)]:
     rig.animation_data_create()
     rig.animation_data.action = None
     action = bpy.data.actions.new(clip)
     rig.animation_data.action = action
     for f in range(1, duration + 2, 2):
         t = (f - 1) / duration * math.tau
+        progress = (f - 1) / duration
+        pose = None
+        if clip == 'Attack':
+            pose = attack_pose(progress)
+        elif clip == 'Death':
+            pose = death_pose(progress)
         for name in bones:
             p = rig.pose.bones[name]
             p.rotation_euler = (0, 0, 0)
             p.location = (0, 0, 0)
             p.scale = (1, 1, 1)
+            side = 1 if name.endswith('R') else -1
+            fore = name.startswith('wing_fore')
+            wing_phase = 0.0 if fore else .35
             if clip == 'Idle':
                 if name == 'root':
                     p.location.z = .045 * math.sin(t)
@@ -363,14 +497,12 @@ for clip, duration in [('Idle', 96), ('Flight', 32)]:
                 if name == 'head':
                     p.rotation_euler.x = .05 * math.sin(t + .5)
                 if name.startswith('wing_'):
-                    side = 1 if name.endswith('R') else -1
-                    fore = name.startswith('wing_fore')
                     amp = .13 if fore else .10
-                    p.rotation_euler.z = side * amp * math.sin(t * 2.0 + (.0 if fore else .5))
+                    p.rotation_euler.z = side * amp * math.sin(t * 2.0 + wing_phase)
                     p.rotation_euler.x = .05 * math.sin(t * 2.0 + 1.1)
                 if name.startswith('arm_'):
                     p.rotation_euler.x = .045 * math.sin(t + .6)
-            else:
+            elif clip == 'Flight':
                 if name == 'root':
                     p.location.z = .075 * math.sin(t * 2.0)
                 if name == 'thorax':
@@ -381,15 +513,53 @@ for clip, duration in [('Idle', 96), ('Flight', 32)]:
                 if name == 'head':
                     p.rotation_euler.x = -.08 + .04 * math.sin(t * 2.0)
                 if name.startswith('wing_'):
-                    side = 1 if name.endswith('R') else -1
-                    fore = name.startswith('wing_fore')
                     amp = .58 if fore else .48
-                    p.rotation_euler.z = side * amp * math.sin(t * 2.0 + (.0 if fore else .35))
+                    p.rotation_euler.z = side * amp * math.sin(t * 2.0 + wing_phase)
                     p.rotation_euler.x = .12 * math.sin(t * 2.0 + 1.2)
                 if name.startswith('arm_'):
                     p.rotation_euler.x = -.16 + .05 * math.sin(t * 2.0 + .4)
                 if name.startswith('leg'):
                     p.rotation_euler.x = .10 * math.sin(t * 2.0 + (0 if name.endswith('R') else math.pi))
+            elif clip == 'Attack':
+                if name == 'root':
+                    p.rotation_euler = pose['root_rot']
+                    p.location.z = pose['root_z']
+                    p.location.y = pose['root_alt']
+                if name == 'thorax':
+                    p.rotation_euler = pose['thorax']
+                if name == 'abdomen':
+                    p.rotation_euler = pose['abdomen']
+                if name == 'head':
+                    p.rotation_euler = pose['head']
+                if name.startswith('wing_'):
+                    amp = pose['wing_amp'] * (1.0 if fore else .85)
+                    p.rotation_euler.z = side * amp * math.sin(t * 2.0 + wing_phase)
+                    p.rotation_euler.x = pose['wing_pitch'] + .10 * math.sin(t * 2.0 + 1.1)
+                if name.startswith('arm_'):
+                    p.rotation_euler.x = pose['arm_x']
+                    p.rotation_euler.z = (1 if name.endswith('R') else -1) * pose['arm_z']
+                if name.startswith('leg'):
+                    p.rotation_euler.x = pose['leg_x'] + .04 * math.sin(t + (.0 if name.endswith('R') else math.pi))
+            else:
+                if name == 'root':
+                    p.rotation_euler = pose['root_rot']
+                    p.location.z = pose['root_z']
+                    p.location.y = pose['root_alt']
+                if name == 'thorax':
+                    p.rotation_euler = pose['thorax']
+                if name == 'abdomen':
+                    p.rotation_euler = pose['abdomen']
+                if name == 'head':
+                    p.rotation_euler = pose['head']
+                if name.startswith('wing_'):
+                    amp = pose['wing_amp'] * (1.0 if fore else .85)
+                    p.rotation_euler.z = side * amp * math.sin(t * 3.0 + wing_phase)
+                    p.rotation_euler.x = pose['wing_pitch']
+                if name.startswith('arm_'):
+                    p.rotation_euler.x = pose['arm_x']
+                    p.rotation_euler.z = (1 if name.endswith('R') else -1) * pose['arm_z']
+                if name.startswith('leg'):
+                    p.rotation_euler.x = pose['leg_x']
             p.keyframe_insert('rotation_euler', frame=f, group=name)
             p.keyframe_insert('location', frame=f, group=name)
             p.keyframe_insert('scale', frame=f, group=name)

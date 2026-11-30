@@ -5,6 +5,7 @@ const Faction = preload("res://scripts/components/combat_faction.gd")
 const UNIT_GROUP := &"combat_units"
 const LEGACY_HOSTILE_GROUP := &"enemies"
 const LEGACY_FRIENDLY_GROUP := &"allies"
+const STRUCTURE_GROUP := &"damageable_structures"
 
 static func faction_of(node: Node) -> StringName:
 	if node == null or not is_instance_valid(node):
@@ -84,4 +85,36 @@ static func hostiles_in_radius(source: Node3D, center: Vector3, radius: float) -
 			continue
 		if center.distance_squared_to(aim_point(candidate)) <= limit:
 			found.append(candidate)
+	return found
+
+## Hostile units plus, for an enemy source, the station's damageable structures.
+## Neutral structures only count as targets when `include_structures` is set, so
+## abilities that are meant to hit units alone (like a vapor cloud) stay harmless
+## to buildings.
+static func hostile_targets_in_radius(source: Node3D, center: Vector3, radius: float,
+		include_structures := false) -> Array[Node3D]:
+	var found := hostiles_in_radius(source, center, radius)
+	if not include_structures or source == null or not source.is_inside_tree() or radius <= 0.0:
+		return found
+	if faction_of(source) != Faction.ENEMY:
+		return found
+	var seen := {}
+	for node in found:
+		seen[node.get_instance_id()] = true
+	var limit := radius * radius
+	var tree := source.get_tree()
+	if tree == null:
+		return found
+	for node in tree.get_nodes_in_group(STRUCTURE_GROUP):
+		if not node is Node3D:
+			continue
+		var structure := node as Node3D
+		if structure == source or seen.has(structure.get_instance_id()):
+			continue
+		if structure.is_queued_for_deletion() or not structure.is_inside_tree():
+			continue
+		if not is_alive(structure) or not structure.has_method("take_damage"):
+			continue
+		if center.distance_squared_to(aim_point(structure)) <= limit:
+			found.append(structure)
 	return found

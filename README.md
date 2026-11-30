@@ -96,7 +96,8 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   `faction_*` group and the legacy `enemies` or `allies` group used by the HUD,
   defenses and waves. The Mire Brute adds a heavy melee slam and a toxic vapor
   ability that pulses area damage against nearby hostile units while its vapor
-  is emitting.
+  is emitting. The Storm Mantis adds a ranged electrical strike and a chain
+  lightning ability that jumps through nearby hostile units and structures.
 - `scripts/components/enemy_navigator.gd` — reusable ground and flight locomotion
   for units that use the battlefield grid. Actors keep their own speed and combat
   stats; the navigator handles path following, terrain height, flight clearance,
