@@ -12,8 +12,12 @@
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/defensive_build_site/mesh_04.res" id="10_xgpc1"]
 [ext_resource type="Material" path="res://resources/materials/ivory.tres" id="11_jbevi"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/defensive_build_site/mesh_05.res" id="12_mole8"]
+[ext_resource type="Script" path="res://scripts/components/damageable_structure.gd" id="health_1"]
 
 [node name="DefensiveBuildSite" type="Node3D" unique_id=1783522429]
+script = ExtResource("health_1")
+max_health = 180.0
+health = 180.0
 metadata/display_name = "Defensive Build Site"
 metadata/build_radius = 0.85
 

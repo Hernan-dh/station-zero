@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/components/damageable_structure.gd"
 ## A local resonance relay. Signals allow future network consumers to subscribe.
 signal state_changed
 signal resonance_emitted

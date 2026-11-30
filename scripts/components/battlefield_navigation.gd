@@ -43,6 +43,7 @@ var _terrain_blocked := PackedByteArray()
 var _obstacle_blocked := PackedByteArray()
 var _solid := PackedByteArray()
 var _component := PackedInt32Array()
+var _component_habitat_distance := PackedFloat32Array()
 var _astar := AStarGrid2D.new()
 var _blocker_cells: Dictionary = {}
 var _goal_by_component: Dictionary = {}
@@ -84,7 +85,6 @@ func request_route(from: Vector3, flying: bool) -> Dictionary:
 		var point := _habitat_attack_point(from, 2.2)
 		var flight := PackedVector3Array([point])
 		return {"path": flight, "attack_target": _habitat, "blocked": false, "destination": point}
-
 	var from_id := _nearest_walkable(_world_to_cell(from), 18)
 	if from_id.x < 0:
 		return _empty_route(null)
@@ -132,6 +132,11 @@ func height_at(world: Vector3) -> float:
 	if is_nan(h00) or is_nan(h10) or is_nan(h01) or is_nan(h11):
 		return world.y
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+func is_walkable_at(world: Vector3) -> bool:
+	if not _initialized:
+		return true
+	return _is_walkable(_world_to_cell(world))
 
 ## Altitude that clears walls along the flight route, so flyers visibly pass
 ## over fortifications rather than through them.
@@ -445,6 +450,7 @@ func _update_graph() -> void:
 		var id := _cell_from_index(index)
 		_astar.set_point_solid(id, solid)
 	_rebuild_components()
+	_rebuild_component_distances()
 	_rebuild_goals()
 	_version += 1
 
@@ -472,9 +478,26 @@ func _rebuild_components() -> void:
 				stack.append(near)
 		next_component += 1
 
+func _rebuild_component_distances() -> void:
+	var count := 0
+	for value in _component:
+		count = maxi(count, value + 1)
+	_component_habitat_distance.resize(count)
+	_component_habitat_distance.fill(INF)
+	if _habitat == null or not is_instance_valid(_habitat) or not _habitat.is_inside_tree():
+		return
+	var habitat_id := _world_to_cell(_habitat.global_position)
+	for index in _size:
+		var component := _component[index]
+		if component < 0 or _solid[index] == 1 or is_nan(_height[index]):
+			continue
+		var distance := _cell_distance_sq(_cell_from_index(index), habitat_id)
+		if distance < _component_habitat_distance[component]:
+			_component_habitat_distance[component] = distance
+
 func _rebuild_goals() -> void:
 	_goal_by_component.clear()
-	if _habitat == null:
+	if _habitat == null or not is_instance_valid(_habitat) or not _habitat.is_inside_tree():
 		return
 	var habitat_cells: Array = _blocker_cells.get(_habitat, [])
 	var ring := {}
@@ -500,26 +523,25 @@ func _rebuild_goals() -> void:
 
 func _find_blocker(component: int, from_id: Vector2i) -> Node:
 	var goal_components := _goal_by_component.keys()
-	var habitat_id := _world_to_cell(_habitat.global_position)
-	var best: Node
-	var best_score := INF
-	var inner_best: Node
-	var inner_score := INF
-	var fallback_best: Node
-	var fallback_score := INF
-	var habitat_fallback: Node
+	var has_habitat := _habitat != null and is_instance_valid(_habitat) and _habitat.is_inside_tree()
+	var habitat_id := _world_to_cell(_habitat.global_position) if has_habitat else Vector2i.ZERO
+	var current_distance := INF
+	if component >= 0 and component < _component_habitat_distance.size():
+		current_distance = _component_habitat_distance[component]
+	var candidates: Array[Dictionary] = []
+	var habitat_candidate: Node
 	for node in _blocker_cells:
 		if not is_instance_valid(node):
 			continue
-		var touches_goal := false
 		var touches_enemy := false
-		var near_habitat := false
-		var node_score := INF
+		var touches_goal := false
+		var advances := false
+		var min_habitat := INF
+		var min_enemy := INF
 		for cell in _blocker_cells[node]:
-			var distance_to_habitat := _cell_distance_sq(cell, habitat_id)
-			if distance_to_habitat <= GOAL_RING * GOAL_RING * 4:
-				near_habitat = true
-			node_score = minf(node_score, _cell_distance_sq(cell, from_id) + distance_to_habitat)
+			if has_habitat:
+				min_habitat = minf(min_habitat, _cell_distance_sq(cell, habitat_id))
+			min_enemy = minf(min_enemy, _cell_distance_sq(cell, from_id))
 			for offset in _neighbour_offsets():
 				var near: Vector2i = cell + offset
 				if not _in_bounds(near):
@@ -532,30 +554,41 @@ func _find_blocker(component: int, from_id: Vector2i) -> Node:
 					touches_enemy = true
 				elif goal_components.has(other_component):
 					touches_goal = true
+					advances = true
+				elif other_component >= 0 and other_component < _component_habitat_distance.size():
+					if _component_habitat_distance[other_component] < current_distance - 0.5:
+						advances = true
 		if node == _habitat:
-			if goal_components.is_empty():
-				habitat_fallback = node
+			if touches_enemy:
+				habitat_candidate = node
 			continue
-		if touches_goal and touches_enemy:
-			if node_score < best_score:
-				best_score = node_score
-				best = node
-		elif touches_goal:
-			if node_score < inner_score:
-				inner_score = node_score
-				inner_best = node
-		elif goal_components.is_empty() and near_habitat:
-			var weighted := node_score + _cell_distance_sq(_blocker_cells[node][0], habitat_id) * 4.0
-			if weighted < fallback_score:
-				fallback_score = weighted
-				fallback_best = node
-	if best != null:
-		return best
-	if inner_best != null:
-		return inner_best
-	if fallback_best != null:
-		return fallback_best
-	return habitat_fallback
+		if not touches_enemy:
+			continue
+		if goal_components.is_empty():
+			if not advances and has_habitat and min_habitat > GOAL_RING * GOAL_RING * 4.0:
+				continue
+		elif not advances:
+			continue
+		candidates.append({
+			"node": node,
+			"goal": touches_goal,
+			"habitat": min_habitat,
+			"enemy": min_enemy,
+		})
+	candidates.sort_custom(func(a, b):
+		if a.goal != b.goal:
+			return a.goal
+		if not is_equal_approx(a.habitat, b.habitat):
+			return a.habitat < b.habitat
+		return a.enemy < b.enemy
+	)
+	for entry in candidates:
+		var node: Node = entry.node
+		if not _path_to_blocker(from_id, component, node).is_empty():
+			return node
+	if habitat_candidate != null:
+		return habitat_candidate
+	return null
 
 func _path_to_blocker(from_id: Vector2i, component: int, blocker: Node) -> PackedVector3Array:
 	var cells: Array = _blocker_cells.get(blocker, [])
@@ -659,7 +692,7 @@ func _neighbour_offsets() -> Array[Vector2i]:
 	]
 
 func _habitat_attack_point(from: Vector3, clearance: float) -> Vector3:
-	if _habitat == null:
+	if _habitat == null or not is_instance_valid(_habitat) or not _habitat.is_inside_tree():
 		return from
 	var box := _node_aabb(_habitat)
 	var centre := Vector3((box.position.x + box.end.x) * 0.5, 0.0, (box.position.z + box.end.z) * 0.5)

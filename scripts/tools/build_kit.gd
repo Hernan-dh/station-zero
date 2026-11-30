@@ -22,6 +22,7 @@ var _material_cache := {}
 
 const SceneMerge = preload("res://scripts/tools/scene_merge.gd")
 const Metadata = preload("res://scripts/metadata.gd")
+const DamageableStructureScript = preload("res://scripts/components/damageable_structure.gd")
 const ResourceTransaction = preload("res://scripts/tools/resource_transaction.gd")
 const MODEL_MESH_DIR := "res://resources/models/meshes"
 const SCENE_MESH_DIR := "res://resources/scenes"
@@ -79,6 +80,12 @@ func attach(root_node: Node, node: Node, node_name: String) -> void:
 	node.name = node_name
 	root_node.add_child(node)
 	node.owner = root_node
+
+func make_damageable(n: Node3D, maximum: float) -> void:
+	if n.get_script() == null:
+		n.set_script(DamageableStructureScript)
+	n.set("max_health", maximum)
+	n.set("health", maximum)
 
 func group(parent: Node3D, title: String, pos := Vector3.ZERO) -> Node3D:
 	var n := Node3D.new()

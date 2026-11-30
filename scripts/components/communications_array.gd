@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/components/damageable_structure.gd"
 ## Owns pointing state and sweep. Manual bearing changes stop the sweep.
 
 signal state_changed

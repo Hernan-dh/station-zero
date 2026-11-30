@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/components/damageable_structure.gd"
 ## A2 shield emitter. Combat callers pass a hit to absorb_damage() and apply
 ## its returned overflow to the protected object. Positions are in world space.
 

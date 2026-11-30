@@ -6,8 +6,12 @@
 [ext_resource type="Material" path="res://resources/materials/gold.tres" id="3_cof1a"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/service_crate/mesh_01.res" id="4_qaumn"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/service_crate/mesh_02.res" id="6_c65al"]
+[ext_resource type="Script" path="res://scripts/components/damageable_structure.gd" id="health_1"]
 
 [node name="ServiceCrate" type="Node3D" unique_id=1963554176]
+script = ExtResource("health_1")
+max_health = 60.0
+health = 60.0
 
 [node name="MergedStatic00" type="MeshInstance3D" parent="." unique_id=1260772951]
 material_override = ExtResource("1_iq6oj")

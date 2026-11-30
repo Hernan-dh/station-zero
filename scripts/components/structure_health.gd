@@ -1,0 +1,89 @@
+extends Node3D
+
+signal health_changed(current: float, maximum: float)
+signal damaged(amount: float, current: float)
+signal destroyed
+
+const NAV_GROUP := &"battlefield_navigation"
+const DAMAGEABLE_GROUP := &"damageable_structures"
+
+@export var max_health := 200.0
+@export var health := 200.0
+@export var remove_on_destroy := true
+
+var _destroyed := false
+
+func _enter_tree() -> void:
+	initialize_health()
+
+func initialize_health() -> void:
+	var structure := _structure_node()
+	if structure != null and is_instance_valid(structure):
+		structure.add_to_group(DAMAGEABLE_GROUP)
+	_ensure_health()
+
+func _structure_node() -> Node3D:
+	return get_parent() as Node3D
+
+func _ensure_health() -> void:
+	max_health = maxf(max_health, 1.0)
+	health = clampf(health, 0.0, max_health)
+
+func take_damage(amount: float, _source: Node = null) -> void:
+	if _destroyed or not is_finite(amount) or amount <= 0.0:
+		return
+	_ensure_health()
+	health = maxf(0.0, health - amount)
+	health_changed.emit(health, max_health)
+	damaged.emit(amount, health)
+	if health <= 0.0:
+		_destroy()
+
+func is_alive() -> bool:
+	return not _destroyed and health > 0.0
+
+func is_destroyed() -> bool:
+	return _destroyed
+
+func get_health() -> float:
+	return health
+
+func get_max_health() -> float:
+	return max_health
+
+func health_fraction() -> float:
+	return clampf(health / maxf(max_health, 0.001), 0.0, 1.0)
+
+func _destroy() -> void:
+	if _destroyed:
+		return
+	_destroyed = true
+	var structure := _structure_node()
+	if structure != null and is_instance_valid(structure):
+		structure.remove_from_group(DAMAGEABLE_GROUP)
+		_disable_structure(structure)
+		var navigation: Node = get_tree().get_first_node_in_group(NAV_GROUP) if is_inside_tree() else null
+		var parent := structure.get_parent()
+		if remove_on_destroy and parent != null:
+			parent.remove_child(structure)
+		if navigation != null and navigation.has_method("notify_environment_changed"):
+			navigation.notify_environment_changed()
+		if remove_on_destroy:
+			structure.queue_free()
+	destroyed.emit()
+
+func _disable_structure(structure: Node3D) -> void:
+	structure.set_process(false)
+	structure.set_physics_process(false)
+	if structure is CollisionObject3D:
+		var root_collision := structure as CollisionObject3D
+		root_collision.collision_layer = 0
+		root_collision.collision_mask = 0
+	if structure is MeshInstance3D:
+		(structure as MeshInstance3D).visible = false
+	for body in structure.find_children("*", "CollisionObject3D", true, false):
+		var collision := body as CollisionObject3D
+		collision.collision_layer = 0
+		collision.collision_mask = 0
+	for mesh in structure.find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).visible = false

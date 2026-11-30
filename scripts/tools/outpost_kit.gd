@@ -20,6 +20,7 @@ func build_banner() -> void:
 
 func build_wall() -> void:
 	var n := group(null, "WallSegment")
+	make_damageable(n, 120.0)
 	armor_box(n, "Footing", Vector3(0, .25, 0), Vector3(2.6, .5, .75), .12, dark)
 	armor_box(n, "Armor", Vector3(0, .75, 0), Vector3(2.5, 1.05, .48), .15, armor)
 	box(n, "Crown", Vector3(0, 1.3, 0), Vector3(2.58, .14, .57), pale)
@@ -44,6 +45,7 @@ func pylon(p: Node3D, pos: Vector3, angle: float) -> void:
 
 func build_annex() -> void:
 	var n := group(null, "UtilityModule")
+	make_damageable(n, 200.0)
 	armor_box(n, "Foundation", Vector3(0, .23, 0), Vector3(1.9, .4, 2), .18, dark)
 	armor_box(n, "Shell", Vector3(0, .9, 0), Vector3(1.65, 1.25, 1.7), .23, armor)
 	armor_box(n, "Roof", Vector3(0, 1.56, 0), Vector3(1.75, .22, 1.8), .09, pale)
@@ -63,6 +65,7 @@ func dome_point(a: float, t: float) -> Vector3:
 func create_habitat() -> Node3D:
 	var n := group(null, "Habitat")
 	Metadata.set_display_name(n, "Habitat Core")
+	make_damageable(n, 1500.0)
 	cylinder(n, "Foundation", Vector3(0, .32, -.65), 2.9, 3.18, .5, dark)
 	cylinder(n, "LowerArmor", Vector3(0, .71, -.65), 2.74, 2.9, .32, armor)
 	cylinder(n, "PressureHull", Vector3(0, 1.46, -.65), 2.61, 2.7, 1.45, armor)
@@ -145,6 +148,7 @@ func build_beacon() -> void:
 func create_perimeter() -> Node3D:
 	var n := group(null, "Fortifications")
 	Metadata.set_display_name(n, "Outpost Perimeter")
+	make_damageable(n, 1000.0)
 	var floor_node := cylinder(n, "Courtyard", Vector3(0, .08, 0), 7.35, 7.5, .25, dark, 16)
 	floor_node.scale.z = .82
 	for i in 16:
@@ -168,6 +172,7 @@ func create_perimeter() -> Node3D:
 func build_site() -> void:
 	var n := group(null, "DefensiveBuildSite")
 	Metadata.set_display_name(n, "Defensive Build Site")
+	make_damageable(n, 180.0)
 	n.set_meta(Metadata.BUILD_RADIUS, .85)
 	cylinder(n, "Foundation", Vector3(0, -.03, 0), 1.2, 1.4, .5, dark, 12)
 	cylinder(n, "ArmorCourse", Vector3(0, .12, 0), 1.13, 1.25, .26, armor, 12)

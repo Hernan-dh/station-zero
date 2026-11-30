@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/components/damageable_structure.gd"
 ## Local orbital uplink demonstration; consumers can subscribe to beam_fired.
 signal state_changed
 signal beam_fired

@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/components/damageable_structure.gd"
 ## Owns beacon emission and animation; UI observes state_changed.
 
 signal state_changed

@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/components/damageable_structure.gd"
 ## C2 gate activation and resonance. The aperture is visual; no destination
 ## or unit-transport system exists in the outpost yet.
 

@@ -8,8 +8,12 @@
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/outpost_wall/mesh_02.res" id="6_cm60i"]
 [ext_resource type="Material" path="res://resources/materials/gold.tres" id="7_rcr7h"]
 [ext_resource type="ArrayMesh" path="res://resources/models/meshes/outpost_wall/mesh_03.res" id="8_7g1fo"]
+[ext_resource type="Script" path="res://scripts/components/damageable_structure.gd" id="health_1"]
 
 [node name="WallSegment" type="Node3D" unique_id=1281655984]
+script = ExtResource("health_1")
+max_health = 120.0
+health = 120.0
 
 [node name="MergedStatic00" type="MeshInstance3D" parent="." unique_id=1279385515]
 material_override = ExtResource("1_gmitc")

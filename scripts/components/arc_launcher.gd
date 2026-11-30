@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/components/damageable_structure.gd"
 ## Targets Node3D members of "enemies" exposing take_damage(amount).
 ## Optional is_alive() and get_aim_position() allow integration with enemy actors.
 

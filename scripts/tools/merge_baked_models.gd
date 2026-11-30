@@ -3,6 +3,13 @@ extends "res://scripts/tools/build_kit.gd"
 ## godot --headless --path . --script res://scripts/tools/merge_baked_models.gd
 
 const TARGETS := ["arc_launcher", "communications_array", "solar_array", "service_crate", "communications_antenna"]
+const TARGET_HEALTH := {
+	"arc_launcher": 250.0,
+	"communications_array": 250.0,
+	"solar_array": 120.0,
+	"service_crate": 60.0,
+	"communications_antenna": 100.0,
+}
 
 func _initialize() -> void:
 	for file in TARGETS:
@@ -12,6 +19,7 @@ func _initialize() -> void:
 			fail("Could not load %s" % path)
 			return
 		var root := packed.instantiate() as Node3D
+		make_damageable(root, TARGET_HEALTH.get(file, 200.0))
 		SceneMerge.merge_model(root)
 		own_children(root, root)
 		externalize_model_meshes(root, file)

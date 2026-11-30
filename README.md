@@ -57,13 +57,20 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 - `scripts/components/battlefield_navigation.gd` — runtime navigation grid over
   the whole battlefield. It samples terrain collision, subtracts building and
   fortification collision, tracks walkable regions and refreshes itself when the
-  environment changes. Routes either reach the habitat or point at the structure
-  blocking the way. Add future buildings to the `display_name` contract or to
-  the `navigation_obstacles` / `defenses` groups so they are included.
+  environment changes. Routes either reach the habitat or point at the nearest
+  reachable structure blocking the way, so layered defenses are attacked from
+  the outside in. Add future buildings to the `display_name` contract or to the
+  `navigation_obstacles` / `defenses` groups so they are included.
+- `scripts/components/structure_health.gd` and
+  `scripts/components/damageable_structure.gd` — reusable health, damage and
+  destruction for buildings, fortifications and the Habitat. Destroyed
+  structures leave the navigation grid immediately so enemies resume advancing.
+  The equipment components inherit the same damage contract.
 - `scripts/components/enemy_navigator.gd` — reusable ground and flight movement
   for enemy scenes. Actors keep their own speed, animation and combat stats; the
-  navigator handles path following, terrain height, flight clearance, turning
-  and attacks on blocking structures.
+  navigator handles path following, terrain height, flight clearance, turning,
+  local separation and attacks on blocking structures. Attack cooldowns survive
+  periodic route refreshes.
 - `scripts/component_style.gd` — shared runtime visual tuning for the equipment
   components.
 - `scripts/component_setup.gd` — shared per-instance material duplication for
