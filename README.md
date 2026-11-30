@@ -55,8 +55,9 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 
 - `scripts/world_layout.gd` — shared outpost, battlefield extent and
   perimeter-spawn layout used by the terrain generators. Equipment placement is
-  read from the saved main scene, which remains the single source of truth for
-  object transforms; lanes are spawn positions around the perimeter, not roads.
+  discovered from the selection metadata in the saved main scene, which remains
+  the single source of truth for object transforms; lanes are spawn positions
+  around the perimeter, not roads.
 - `scripts/terrain_style.gd` — terrain seeds, clearing/obstacle tuning, terrain
   colours, material settings and decoration counts used by the generators.
 - `scripts/economy.gd` — construction materials and the outpost power grid.
@@ -64,12 +65,14 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   lower-priority loads when demand outruns generation. The HUD shows materials,
   stored energy, grid output and draw. Starting materials are deliberately
   generous enough to establish an initial defensive perimeter.
-- `scripts/build_manager.gd` — runtime construction. Every non-core building has
-  a blueprint with material costs and power draw or generation. Placing a
-  structure validates its oriented footprint against terrain height, slope and
-  surrounding obstacles, then spends materials, adds a collision body for
-  navigation and selection, and refreshes the shared navigation grid. `Q` / `E`
-  rotate the translucent model preview in 15-degree steps; demolition mode
+- `scripts/build_manager.gd` — runtime construction orchestration: mode state,
+  input, economy integration, demolition and UI signals. The blueprint catalog
+  lives in `scripts/build_catalog.gd`, oriented-footprint validation and
+  placement collision in `scripts/build_placement.gd`, and the translucent
+  model preview in `scripts/build_preview.gd`. Placing a structure validates
+  against terrain height, slope and surrounding obstacles, spends materials,
+  adds a collision body for navigation and selection, and refreshes the shared
+  navigation grid. `Q` / `E` rotate the preview in 15-degree steps; demolition
   removes a constructed structure for a partial material refund.
   `scripts/ui/build_menu.gd` and `scripts/ui/economy_hud.gd` provide the
   construction panel and resource indicators.
@@ -82,12 +85,15 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   restart. `scripts/ui/survival_hud.gd` shows Habitat integrity, the current
   wave, remaining hostiles and the next-wave countdown.
 - `scripts/components/battlefield_navigation.gd` — runtime navigation grid over
-  the whole battlefield. It samples terrain collision, subtracts building and
-  fortification collision, tracks walkable regions and refreshes itself when the
-  environment changes. Routes either reach the habitat or point at the nearest
-  reachable structure blocking the way, so layered defenses are attacked from
-  the outside in. Add future buildings to the `display_name` contract or to the
-  `navigation_obstacles` / `defenses` groups so they are included.
+  the whole battlefield. The terrain height field is sampled on a coarse grid in
+  frame-sized chunks so startup never performs a single synchronous physics
+  stall; the baked heights are then reused by every route. It subtracts
+  building and fortification collision, tracks walkable regions and only rebuilds
+  connectivity when an obstacle actually changes the walkable topology. Routes
+  either reach the habitat or point at the nearest reachable structure blocking
+  the way, so layered defenses are attacked from the outside in. Add future
+  buildings to the `display_name` contract or to the `navigation_obstacles` /
+  `defenses` groups so they are included.
 - `scripts/components/structure_health.gd` and
   `scripts/components/damageable_structure.gd` — reusable health, damage and
   destruction for buildings, fortifications and the Habitat. Destroyed
@@ -138,8 +144,10 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 - `scripts/model_style.gd` — shared seeds, palettes and placement tuning for the
   baked equipment and entrance models.
 - `scripts/interface_style.gd` — UI colours, font sizes, panel sizes, offsets and
-  shared panel/button/slider/progress setup. The selection and control panels
-  share the same width.
+  shared panel/button/slider/progress setup, including the construction preview
+  palette. The selection and control panels share the same width. The outpost
+  interface binds equipment panels through one type registry instead of
+  per-building wiring.
 - `scripts/metadata.gd` — the selection/content metadata contract (`display_name`,
   `selection_ignore`, `attachment_path`, `occupied`, `entrance`, etc.) plus a
   validation pass that reports malformed metadata instead of silently hiding it.

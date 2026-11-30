@@ -175,6 +175,16 @@ func _beacon_range_multiplier(point: Vector3) -> float:
 func is_beacon_tracked(point: Vector3) -> bool:
 	return _beacon_range_multiplier(point) > 1.0
 
+## True only while the turret's selected target is inside a beacon's uplink.
+## The panel must not treat covering the turret itself as a tracked target.
+func has_beacon_tracked_target() -> bool:
+	if not is_instance_valid(_target):
+		return false
+	return is_beacon_tracked(_aim_position(_target))
+
+func get_attack_target() -> Node3D:
+	return _target if _target != null and is_instance_valid(_target) else null
+
 func _has_line_of_sight(target: Node3D, _point: Vector3) -> bool:
 	return TargetQuery.has_line_of_sight(self, target, _muzzle.global_position)
 
@@ -192,7 +202,14 @@ func _discharge(endpoint: Vector3) -> void:
 
 func _publish_state(force := false) -> void:
 	# Emit only when the panel's readable state changes, never on every tick.
-	var snapshot := {"status": status_text(), "bearing": roundi(fposmod(bearing, 360.0)), "powered": powered, "automatic": automatic, "ready": can_fire()}
+	var snapshot := {
+		"status": status_text(),
+		"bearing": roundi(fposmod(bearing, 360.0)),
+		"powered": powered,
+		"automatic": automatic,
+		"ready": can_fire(),
+		"beacon_target": has_beacon_tracked_target(),
+	}
 	if force or snapshot != _last_state:
 		_last_state = snapshot
 		state_changed.emit()

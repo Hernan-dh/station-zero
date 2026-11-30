@@ -89,12 +89,29 @@ func status_text() -> String:
 	return "GATE DORMANT"
 
 func summon_ready() -> bool:
-	if not is_open() or _summon_timer > 0.0 or active_allies() >= max_active_allies:
+	if not is_open() or _summon_timer > 0.0:
+		return false
+	var plan := _summon_plan()
+	if int(plan.count) <= 0:
 		return false
 	var economy := _economy()
 	if economy == null:
 		return true
-	return bool(economy.call("can_afford", summon_cost))
+	return bool(economy.call("can_afford", float(plan.cost)))
+
+## The next summon's actual squad size and proportional cost. The gate only
+## charges for constructs that fit in the remaining ally allowance.
+func summon_plan() -> Dictionary:
+	return _summon_plan()
+
+func _summon_plan() -> Dictionary:
+	_prune_allies()
+	var room := maxi(0, max_active_allies - _allies.size())
+	var count := clampi(squad_size, 0, room)
+	if count <= 0:
+		return {"count": 0, "cost": 0.0}
+	var cost := summon_cost * float(count) / float(maxi(1, squad_size))
+	return {"count": count, "cost": cost}
 
 func effective_summon_cooldown() -> float:
 	if not is_inside_tree():
@@ -113,14 +130,13 @@ func active_allies() -> int:
 func summon_reinforcements() -> int:
 	if not is_open() or _summon_timer > 0.0:
 		return 0
-	_prune_allies()
-	var room := max_active_allies - _allies.size()
-	if room <= 0:
+	var plan := _summon_plan()
+	var count := int(plan.count)
+	if count <= 0:
 		return 0
 	var economy := _economy()
-	if economy != null and not bool(economy.call("spend", summon_cost)):
+	if economy != null and not bool(economy.call("spend", float(plan.cost))):
 		return 0
-	var count := mini(maxi(1, squad_size), room)
 	for index in count:
 		_spawn_reinforcement(index)
 	_summon_timer = summon_cooldown

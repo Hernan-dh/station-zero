@@ -43,7 +43,7 @@ func pylon(p: Node3D, pos: Vector3, angle: float) -> void:
 	armor_box(n, "Crown", Vector3(0, 1.52, 0), Vector3(.73, .18, .65), .06, pale)
 	box(n, "Cap", Vector3(0, 1.63, 0), Vector3(.4, .045, .36), dark)
 
-func build_annex() -> void:
+func create_annex() -> Node3D:
 	var n := group(null, "UtilityModule")
 	make_damageable(n, 200.0)
 	armor_box(n, "Foundation", Vector3(0, .23, 0), Vector3(1.9, .4, 2), .18, dark)
@@ -57,7 +57,7 @@ func build_annex() -> void:
 	for x in [-.42, .0, .42]:
 		box(n, "RoofVent", Vector3(x, 1.68, -.1), Vector3(.17, .06, .65), dark)
 	cylinder(n, "Aerial", Vector3(.55, 1.95, -.55), .025, .045, .65, pale, 6)
-	save_model(n, "outpost_annex")
+	return n
 
 func dome_point(a: float, t: float) -> Vector3:
 	return Vector3(sin(a) * 2.48 * cos(t), 2.35 + sin(t) * 1.72, -.65 + cos(a) * 2.48 * cos(t))
@@ -110,8 +110,11 @@ func create_habitat() -> Node3D:
 	stairs(n, Vector3(0, .17, 2.86), 1.85, 5, .105, .28)
 	for side in [-1, 1]:
 		instance(n, "outpost_banner", "EntryStandard", Vector3(side * 1.48, .22, 2.45))
-		var annex := instance(n, "outpost_annex", "ServiceWing", Vector3(side * 3.13, .15, -.2))
+		var annex := create_annex()
+		annex.name = "ServiceWing" if side < 0 else "ServiceWing2"
+		annex.position = Vector3(side * 3.13, .15, -.2)
 		annex.rotation.y = side * -.12
+		n.add_child(annex, true)
 		box(n, "TransferConduit", Vector3(side * 2.55, .9, -.3), Vector3(1.25, .75, .85), dark)
 	return n
 
@@ -168,21 +171,3 @@ func create_perimeter() -> Node3D:
 		beam(n, "WalkwayGuide", Vector3(side * 1.05, .22, 4.35), Vector3(side * 1.05, .22, 5.65), .045, cyan)
 		instance(n, "outpost_banner", "GateStandard", Vector3(side * 1.75, .15, 5.15))
 	return n
-
-func build_site() -> void:
-	var n := group(null, "DefensiveBuildSite")
-	Metadata.set_display_name(n, "Defensive Build Site")
-	make_damageable(n, 180.0)
-	n.set_meta(Metadata.BUILD_RADIUS, .85)
-	cylinder(n, "Foundation", Vector3(0, -.03, 0), 1.2, 1.4, .5, dark, 12)
-	cylinder(n, "ArmorCourse", Vector3(0, .12, 0), 1.13, 1.25, .26, armor, 12)
-	cylinder(n, "Deck", Vector3(0, .24, 0), 1.07, 1.07, .08, deck, 12)
-	ring(n, "SocketLight", Vector3(0, .29, 0), .9, .022, cyan)
-	for i in 8:
-		var a := i * TAU / 8.0
-		var g := group(n, "Mount", Vector3(sin(a) * 1.13, .22, cos(a) * 1.13))
-		g.rotation.y = a
-		armor_box(g, "Clamp", Vector3.ZERO, Vector3(.33, .27, .4), .06, trim)
-		box(g, "Indicator", Vector3(0, .15, .03), Vector3(.16, .025, .13), cyan)
-	stairs(n, Vector3(0, -.27, 1.25), .85, 3, .16, .22)
-	save_model(n, "defensive_build_site")

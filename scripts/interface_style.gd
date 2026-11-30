@@ -17,6 +17,12 @@ const BUTTON_HOVER_BORDER = Color("efac51")
 const PORTAL_FILL = Color("a86bf5")
 const BAR_BG = Color("303744")
 
+const BUILD_PREVIEW_VALID = Color(0.22, 0.95, 0.58)
+const BUILD_PREVIEW_INVALID = Color(1.0, 0.28, 0.18)
+const BUILD_PREVIEW_MODEL_ALPHA = 0.42
+const BUILD_PREVIEW_FOOTPRINT_ALPHA = 0.2
+const BUILD_PREVIEW_EMISSION = 0.35
+
 const FONT_CAPTION := 10
 const FONT_BODY := 11
 const FONT_VALUE := 12

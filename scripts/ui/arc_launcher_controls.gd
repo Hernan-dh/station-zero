@@ -34,7 +34,7 @@ func _sync() -> void:
 	var assistance := []
 	if _turret.is_relay_assisted():
 		assistance.append("RELAY CYCLE %.1f s" % _turret.effective_recharge_time())
-	if _turret.is_beacon_tracked(_turret.global_position):
+	if _turret.has_beacon_tracked_target():
 		assistance.append("BEACON UPLINK")
 	_network.text = "   ·   ".join(assistance) if not assistance.is_empty() else "NO SUPPORT LINKS"
 	_bearing_label.text = "BEARING   %03d°" % roundi(fposmod(_turret.bearing, 360.0))

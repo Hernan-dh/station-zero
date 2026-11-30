@@ -5,16 +5,8 @@ extends RefCounted
 
 const Metadata = preload("res://scripts/metadata.gd")
 const OUTPOST_SCENE := "res://scenes/outpost.tscn"
-const EQUIPMENT_NODES := [
-	"NavigationBeacon", "CommunicationsArray", "CommunicationsAntenna", "CommunicationsAntenna02",
-	"ArcLauncher", "ArcLauncher02", "ArcLauncher03", "ArcLauncher04", "ArcLauncher05",
-	"ShieldGenerator", "ShieldGenerator02", "ShieldGenerator03",
-	"PortalGate", "AetherRelay", "AetherRelay02",
-	"SunfallArray", "SunfallArray02",
-	"PortSolarArray", "StarboardSolarArray", "SolarArray03", "SolarArray04", "SolarArray05", "SolarArray06",
-	"ServiceCrate01", "ServiceCrate02", "ServiceCrate03", "ServiceCrate04",
-]
-const REQUIRED_EQUIPMENT_NODES := ["NavigationBeacon", "CommunicationsArray"]
+const HABITAT_GROUP := &"habitat"
+const ENEMY_MODEL_GROUP := &"enemy_models"
 
 const CORE := Vector3(0, 0, -.65)
 const ENTRANCES := {"Left": -PI / 2, "Right": PI / 2, "Rear": PI}
@@ -43,8 +35,9 @@ const CONSTRUCTION_CLEARINGS := [
 	Vector3(34, 0, -34),
 ]
 
-## Reads the placed equipment and structures from the main scene. The terrain
-## generator then has no second copy of those transforms to drift out of sync.
+## Reads the placed equipment and structures from the main scene. Equipment is
+## discovered from the selection metadata rather than a duplicated node-name
+## list, so adding or renaming a building does not require editing this module.
 static func outpost_layout() -> Dictionary:
 	var result := {
 		"valid": false,
@@ -56,31 +49,19 @@ static func outpost_layout() -> Dictionary:
 		push_error("Could not load %s." % OUTPOST_SCENE)
 		return result
 	var root := packed.instantiate()
-	for node_name in EQUIPMENT_NODES:
-		var node := root.get_node_or_null(node_name) as Node3D
-		if node == null:
-			# Core equipment is required; other structures are optional so
-			# removing one only vacates its clearing instead of blocking a rebuild.
-			if node_name in REQUIRED_EQUIPMENT_NODES:
-				push_error("Layout node missing from %s: %s." % [OUTPOST_SCENE, node_name])
-				root.free()
-				return result
-			continue
-		result.equipment[node_name] = {
-			"position": Vector3(node.position.x, 0, node.position.z),
-			"display_name": Metadata.display_name(node),
-		}
 	for child in root.get_children():
-		if not child is Node3D or child.is_in_group("enemy_models"):
+		if not child is Node3D or child.is_in_group(ENEMY_MODEL_GROUP):
 			continue
 		var structure_name := Metadata.display_name(child)
 		if structure_name.is_empty():
 			continue
-		result.structures.append({
-			"position": Vector3((child as Node3D).position.x, 0, (child as Node3D).position.z),
-			"display_name": structure_name,
-		})
-	result.valid = true
+		var position := Vector3((child as Node3D).position.x, 0, (child as Node3D).position.z)
+		result.structures.append({"position": position, "display_name": structure_name})
+		if not child.is_in_group(HABITAT_GROUP):
+			result.equipment[child.name] = {"position": position, "display_name": structure_name}
+	result.valid = not result.equipment.is_empty()
+	if not result.valid:
+		push_error("No selectable equipment found in %s." % OUTPOST_SCENE)
 	root.free()
 	return result
 

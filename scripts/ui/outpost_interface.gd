@@ -47,6 +47,20 @@ const TEAL = InterfaceStyle.TEAL
 var _hud: EconomyHud
 var _survival_hud: Control
 var _bound_controls: Dictionary = {}
+var _control_registry: Array = [
+	{"type": ArcLauncher, "control": ArcLauncherControls, "panel_top": InterfaceStyle.PANEL_TOP_ARC},
+	{"type": ShieldGenerator, "control": ShieldGeneratorControls, "panel_top": InterfaceStyle.PANEL_TOP_SHIELD},
+	{"type": PortalGate, "control": PortalGateControls, "panel_top": InterfaceStyle.PANEL_TOP_PORTAL},
+	{"type": AetherRelay, "control": AetherRelayControls, "panel_top": InterfaceStyle.PANEL_TOP_RELAY},
+	{"type": SunfallArray, "control": SunfallArrayControls, "panel_top": InterfaceStyle.PANEL_TOP_SUNFALL},
+	{"type": SolarArray, "control": SolarArrayControls, "panel_top": InterfaceStyle.PANEL_TOP_SOLAR},
+	{"type": CommunicationsAntenna, "control": AntennaControls, "panel_top": InterfaceStyle.PANEL_TOP_ANTENNA},
+	{"type": ServiceCrate, "control": ServiceCrateControls, "panel_top": InterfaceStyle.PANEL_TOP_CRATE},
+	{"type": Fortification, "control": FortificationControls, "panel_top": InterfaceStyle.PANEL_TOP_FORT},
+	{"type": Habitat, "control": HabitatControls, "panel_top": InterfaceStyle.PANEL_TOP_HABITAT},
+	{"type": Beacon, "control": BeaconControls, "panel_top": InterfaceStyle.PANEL_TOP_BEACON},
+	{"type": CommunicationsArray, "control": ArrayControls, "panel_top": InterfaceStyle.PANEL_TOP_ARRAY},
+]
 
 func _ready() -> void:
 	var ui := Control.new()
@@ -77,27 +91,8 @@ func _ready() -> void:
 		_survival_hud = SurvivalHud.new()
 		ui.add_child(_survival_hud)
 		_survival_hud.bind(director)
-	var beacon_controls := BeaconControls.new()
-	beacon_controls.bind(beacon)
-	_bind_controls(beacon, beacon_controls, InterfaceStyle.PANEL_TOP_BEACON)
-	var array_controls := ArrayControls.new()
-	array_controls.bind(communications_array)
-	_bind_controls(communications_array, array_controls, InterfaceStyle.PANEL_TOP_ARRAY)
-	var arc_controls := ArcLauncherControls.new()
-	arc_controls.bind(arc_launcher)
-	_bind_controls(arc_launcher, arc_controls, InterfaceStyle.PANEL_TOP_ARC)
-	var shield_controls := ShieldGeneratorControls.new()
-	shield_controls.bind(shield_generator)
-	_bind_controls(shield_generator, shield_controls, InterfaceStyle.PANEL_TOP_SHIELD)
-	var portal_controls := PortalGateControls.new()
-	portal_controls.bind(portal_gate)
-	_bind_controls(portal_gate, portal_controls, InterfaceStyle.PANEL_TOP_PORTAL)
-	var relay_controls := AetherRelayControls.new()
-	relay_controls.bind(aether_relay)
-	_bind_controls(aether_relay, relay_controls, InterfaceStyle.PANEL_TOP_RELAY)
-	var sunfall_controls := SunfallArrayControls.new()
-	sunfall_controls.bind(sunfall_array)
-	_bind_controls(sunfall_array, sunfall_controls, InterfaceStyle.PANEL_TOP_SUNFALL)
+	# A single registry-driven pass binds every equipment panel, including the
+	# controls constructed at runtime. No per-type wiring is repeated here.
 	call_deferred("_bind_scene_controls")
 	var footer := Control.new()
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -120,10 +115,7 @@ func _on_build_notice(message: String, is_error: bool) -> void:
 		_hud.show_notice(message, is_error)
 
 func _on_structure_built(target: Node3D) -> void:
-	var entry := _controls_for(target)
-	if entry.is_empty():
-		return
-	_bind_controls(target, entry.control, entry.panel_top)
+	_bind_target(target)
 
 func _bind_scene_controls() -> void:
 	var groups := [
@@ -155,60 +147,14 @@ func _bind_controls(target: Node3D, controls: Control, panel_top: float) -> void
 		target.connect("destroyed", _on_bound_destroyed.bind(target))
 
 func _controls_for(target: Node3D) -> Dictionary:
-	if target is ArcLauncher:
-		var control := ArcLauncherControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_ARC}
-	if target is ShieldGenerator:
-		var control := ShieldGeneratorControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_SHIELD}
-	if target is PortalGate:
-		var control := PortalGateControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_PORTAL}
-	if target is AetherRelay:
-		var control := AetherRelayControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_RELAY}
-	if target is SunfallArray:
-		var control := SunfallArrayControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_SUNFALL}
-	if target is SolarArray:
-		var control := SolarArrayControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_SOLAR}
-	if target is CommunicationsAntenna:
-		var control := AntennaControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_ANTENNA}
-	if target is ServiceCrate:
-		var control := ServiceCrateControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_CRATE}
-	if target is Fortification:
-		var control := FortificationControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_FORT}
-	if target is Habitat:
-		var control := HabitatControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_HABITAT}
-	if target is Beacon:
-		var control := BeaconControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_BEACON}
-	if target is CommunicationsArray:
-		var control := ArrayControls.new()
-		control.bind(target)
-		return {"control": control, "panel_top": InterfaceStyle.PANEL_TOP_ARRAY}
+	for entry in _control_registry:
+		if not is_instance_of(target, entry.type):
+			continue
+		var control: Control = entry.control.new()
+		control.call("bind", target)
+		return {"control": control, "panel_top": entry.panel_top}
 	return {}
 
 func _on_bound_destroyed(target: Node3D) -> void:
 	_bound_controls.erase(target)
 	selection_ui.remove_object_controls(target)
-
-func _on_built_structure_destroyed(target: Node3D) -> void:
-	_on_bound_destroyed(target)
-

@@ -22,7 +22,7 @@ const EXCLUDED_NAMES := ["MoonSurface", "OutpostEnvironment", "CameraControls", 
 
 const TERRAIN_LAYER := 1 << 1
 const OBSTACLE_LAYER := 1 << 0
-const CELL_SIZE := 1.0
+const CELL_SIZE := 1.5
 const AGENT_RADIUS := 0.62
 const PROBE_RADIUS := 0.8
 const PROBE_HEIGHT := 0.85
@@ -32,6 +32,7 @@ const RAY_BOTTOM := -14.0
 const GOAL_RING := 2
 const REFRESH_INTERVAL := 0.6
 const START_RETRIES := 20
+const BAKE_CHUNK_CELLS := 900
 
 var _gameplay_root: Node3D
 var _habitat: Node3D
@@ -191,10 +192,15 @@ func _initialize_async() -> void:
 	await get_tree().physics_frame
 	_gameplay_root = _find_gameplay_root()
 	_habitat = _find_habitat()
-	if _build_terrain():
-		_refresh_obstacles()
-		_initialized = true
-		print("Battlefield navigation ready: %dx%d cells, %d regions." % [_columns, _rows, _goal_by_component.size()])
+	if _prepare_grid():
+		var sampled := await _bake_terrain_heights()
+		if sampled:
+			_finish_terrain_grid()
+			_refresh_obstacles()
+			_initialized = true
+			print("Battlefield navigation ready: %dx%d cells, %d regions." % [_columns, _rows, _goal_by_component.size()])
+		else:
+			push_warning("Battlefield navigation is waiting for terrain collision to become available.")
 	else:
 		push_warning("Battlefield navigation is waiting for terrain collision to become available.")
 	_initializing = false
@@ -219,7 +225,7 @@ func _find_habitat() -> Node3D:
 			return node as Node3D
 	return _gameplay_root
 
-func _build_terrain() -> bool:
+func _prepare_grid() -> bool:
 	if _gameplay_root == null:
 		return false
 	var terrain_bodies := _tag_terrain_bodies()
@@ -240,25 +246,38 @@ func _build_terrain() -> bool:
 	_solid.fill(0)
 	_component.resize(_size)
 	_component.fill(-1)
+	_collect_enemy_rids()
+	return true
 
+## Samples the baked terrain height with a coarser grid in frame-sized chunks.
+## The old synchronous bake issued every ray in one frame and stalled the web
+## preview; spreading the samples keeps the game responsive while navigation
+## initialises, then the resulting height field is reused by every refresh.
+func _bake_terrain_heights() -> bool:
 	var space := get_world_3d().direct_space_state
 	if space == null:
 		return false
+	var query := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, TERRAIN_LAYER)
+	query.collide_with_areas = false
 	var valid := 0
+	var pending := 0
 	for row in _rows:
 		for column in _columns:
 			var world_x := _origin.x + (column + 0.5) * CELL_SIZE
 			var world_z := _origin.y + (row + 0.5) * CELL_SIZE
-			var query := PhysicsRayQueryParameters3D.create(
-				Vector3(world_x, RAY_TOP, world_z), Vector3(world_x, RAY_BOTTOM, world_z), TERRAIN_LAYER)
-			query.collide_with_areas = false
+			query.from = Vector3(world_x, RAY_TOP, world_z)
+			query.to = Vector3(world_x, RAY_BOTTOM, world_z)
 			var hit := space.intersect_ray(query)
 			if not hit.is_empty():
 				_height[_index(Vector2i(column, row))] = hit.position.y
 				valid += 1
-	if valid < 100:
-		return false
+			pending += 1
+			if pending >= BAKE_CHUNK_CELLS:
+				pending = 0
+				await get_tree().physics_frame
+	return valid >= 100
 
+func _finish_terrain_grid() -> void:
 	for row in _rows:
 		for column in _columns:
 			var id := Vector2i(column, row)
@@ -289,8 +308,6 @@ func _build_terrain() -> bool:
 	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.update()
-	_collect_enemy_rids()
-	return true
 
 func _tag_terrain_bodies() -> int:
 	var bodies := 0
@@ -451,11 +468,19 @@ func _mark_obstacle(cell: Vector2i, blocker: Node) -> void:
 	(_blocker_cells[blocker] as Array).append(cell)
 
 func _update_graph() -> void:
+	var topology_changed := false
 	for index in _size:
 		var solid := _terrain_blocked[index] == 1 or _obstacle_blocked[index] == 1
-		_solid[index] = 1 if solid else 0
-		var id := _cell_from_index(index)
-		_astar.set_point_solid(id, solid)
+		var flag := 1 if solid else 0
+		if _solid[index] == flag:
+			continue
+		_solid[index] = flag
+		_astar.set_point_solid(_cell_from_index(index), solid)
+		topology_changed = true
+	if not topology_changed:
+		return
+	# The sampled height field is reused; only the connectivity data is rebuilt
+	# after an obstacle actually changes the walkable topology.
 	_rebuild_components()
 	_rebuild_component_distances()
 	_rebuild_goals()
