@@ -18,6 +18,7 @@ const SunfallArray = preload("res://scripts/components/sunfall_array.gd")
 const SunfallArrayControls = preload("res://scripts/ui/sunfall_array_controls.gd")
 const EconomyHud = preload("res://scripts/ui/economy_hud.gd")
 const BuildMenu = preload("res://scripts/ui/build_menu.gd")
+const SurvivalHud = preload("res://scripts/ui/survival_hud.gd")
 const IVORY = InterfaceStyle.IVORY
 const TEAL = InterfaceStyle.TEAL
 
@@ -31,8 +32,10 @@ const TEAL = InterfaceStyle.TEAL
 @export var sunfall_array: SunfallArray
 @export var economy: Node
 @export var build_manager: Node
+@export var wave_director: Node
 
 var _hud: EconomyHud
+var _survival_hud: Control
 
 func _ready() -> void:
 	var ui := Control.new()
@@ -57,6 +60,11 @@ func _ready() -> void:
 		build_menu.bind(economy, build_manager)
 		build_manager.structure_built.connect(_on_structure_built)
 		build_manager.notice.connect(_on_build_notice)
+	var director := _find_wave_director()
+	if director != null:
+		_survival_hud = SurvivalHud.new()
+		ui.add_child(_survival_hud)
+		_survival_hud.bind(director)
 	var beacon_controls := BeaconControls.new()
 	beacon_controls.bind(beacon)
 	selection_ui.add_object_controls(beacon, beacon_controls, InterfaceStyle.PANEL_TOP_BEACON)
@@ -85,6 +93,14 @@ func _ready() -> void:
 	ui.add_child(footer)
 	InterfaceStyle.label(footer, "●  OUTPOST ONLINE", InterfaceStyle.FONT_VALUE, TEAL, Vector2(InterfaceStyle.FOOTER_LEFT, InterfaceStyle.FOOTER_TEXT_Y))
 	InterfaceStyle.label(footer, "SECTOR 00   /   OPEN BATTLEFIELD", InterfaceStyle.FONT_BODY, InterfaceStyle.MUTED, Vector2(InterfaceStyle.FOOTER_LEFT, InterfaceStyle.FOOTER_SUBTITLE_Y))
+
+func _find_wave_director() -> Node:
+	if wave_director != null:
+		return wave_director
+	var director := get_tree().get_first_node_in_group("wave_director")
+	if director != null:
+		return director
+	return get_node_or_null("../Battlefield/WaveDirector")
 
 func _on_build_notice(message: String, is_error: bool) -> void:
 	if _hud != null:

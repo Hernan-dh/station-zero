@@ -29,6 +29,7 @@ The main scene is `res://scenes/outpost.tscn`.
 | Choose a construction blueprint | Click it in the CONSTRUCTION panel |
 | Place a structure | Click open terrain after choosing a blueprint |
 | Cancel construction | Right click or `Esc` |
+| Restart after defeat | Click RESTART SURVIVAL on the defeat screen |
 
 These bindings live in the project input map (`camera_reset`, `camera_auto_orbit`,
 `camera_zoom_in`, `camera_zoom_out`, `select`, `camera_pan`).
@@ -66,8 +67,14 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   the shared navigation grid. `scripts/ui/build_menu.gd` and
   `scripts/ui/economy_hud.gd` provide the construction panel and resource
   indicators.
-- `scripts/components/battlefield_director.gd` — sends enemy waves in from
-  spawn markers around the perimeter, so arrivals can come from any direction.
+- `scripts/components/battlefield_director.gd` — wave-based survival loop. A
+  preparation phase counts down between waves, then a progressively stronger
+  composition of Mire Brutes and Storm Mantises spawns at dynamic points around
+  the perimeter. Active enemies are tracked independently of their spawn
+  markers; clearing the wave pays construction materials and starts the next
+  preparation phase. Losing the Habitat ends the run and the HUD offers a
+  restart. `scripts/ui/survival_hud.gd` shows Habitat integrity, the current
+  wave, remaining hostiles and the next-wave countdown.
 - `scripts/components/battlefield_navigation.gd` — runtime navigation grid over
   the whole battlefield. It samples terrain collision, subtracts building and
   fortification collision, tracks walkable regions and refreshes itself when the
@@ -152,11 +159,11 @@ generators and baked scenes reference the same materials.
 
 `build_battlefield.gd` also saves `scenes/battlefield.tscn`, which contains
 perimeter spawn markers, the runtime navigation node and a `WaveDirector` that
-sends waves in from around the perimeter. There are no road ribbons, guide
-posts, approach labels, fixed paths or fixed defensive build sites. Re-run
-`bake_picking.gd`
-after changing outpost geometry, saved transforms or selection metadata; see
-`resources/picking/README.md`.
+runs the preparation and survival waves. The markers remain useful fallbacks,
+but wave spawn positions are chosen dynamically around the perimeter. There are
+no road ribbons, guide posts, approach labels, fixed paths or fixed defensive
+build sites. Re-run `bake_picking.gd` after changing outpost geometry, saved
+transforms or selection metadata; see `resources/picking/README.md`.
 
 Model generators merge static mesh nodes into one mesh per material while
 keeping animated pivots, protected meshes and `display_name`-tagged subtrees

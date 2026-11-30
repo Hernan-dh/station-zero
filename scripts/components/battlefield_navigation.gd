@@ -364,6 +364,7 @@ func _signature_for(roots: Array[Node3D]) -> String:
 	return "".join(parts)
 
 func _refresh_obstacles() -> void:
+	_collect_enemy_rids()
 	var roots := _collect_obstacle_roots()
 	_signature = _signature_for(roots)
 	_obstacle_blocked.resize(_size)

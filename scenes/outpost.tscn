@@ -1,4 +1,4 @@
-[gd_scene load_steps=27 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/outpost.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/camera_controls.tscn" id="2_camera"]
@@ -31,9 +31,6 @@
 
 [ext_resource type="PackedScene" path="res://scenes/sunfall_array.tscn" id="22_sunfall"]
 
-[ext_resource type="PackedScene" path="res://scenes/mire_brute.tscn" id="23_mire"]
-
-[ext_resource type="PackedScene" path="res://scenes/storm_mantis.tscn" id="24_mantis"]
 [ext_resource type="Script" path="res://scripts/economy.gd" id="25_economy"]
 [ext_resource type="Script" path="res://scripts/build_manager.gd" id="26_build"]
 
@@ -70,7 +67,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0.22, -4)
 [node name="CommunicationsArray" parent="." instance=ExtResource("5_array")]
 transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, -8, 0.2, -4.7)
 
-[node name="OutpostInterface" type="CanvasLayer" parent="." node_paths=PackedStringArray("selection_ui", "beacon", "communications_array", "arc_launcher", "shield_generator", "portal_gate", "aether_relay", "sunfall_array", "economy", "build_manager")]
+[node name="OutpostInterface" type="CanvasLayer" parent="." node_paths=PackedStringArray("selection_ui", "beacon", "communications_array", "arc_launcher", "shield_generator", "portal_gate", "aether_relay", "sunfall_array", "economy", "build_manager", "wave_director")]
 script = ExtResource("6_interface")
 selection_ui = NodePath("../SelectionUI")
 beacon = NodePath("../NavigationBeacon")
@@ -82,6 +79,7 @@ aether_relay = NodePath("../AetherRelay")
 sunfall_array = NodePath("../SunfallArray")
 economy = NodePath("../Economy")
 build_manager = NodePath("../BuildManager")
+wave_director = NodePath("../Battlefield/WaveDirector")
 
 [node name="OutpostEnvironment" parent="." instance=ExtResource("7_environment")]
 
@@ -133,9 +131,3 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.66, 8.5)
 
 [node name="SunfallArray" parent="." instance=ExtResource("22_sunfall")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.66, 5)
-
-[node name="MireBrute" parent="." instance=ExtResource("23_mire")]
-transform = Transform3D(-0.957589, 0, 0.288144, 0, 1, 0, -0.288144, 0, -0.957589, 2.8616488, 0.14, -44.616486)
-
-[node name="StormMantis" parent="." instance=ExtResource("24_mantis")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36.7807, 0.14, 17.707912)

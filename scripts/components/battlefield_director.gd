@@ -1,71 +1,346 @@
 extends Node
-## Sends enemy waves from spawn markers around the battlefield. Each enemy then
-## finds its own dynamic route through the shared navigation grid, so arrivals
-## come from any direction instead of following a fixed spline.
+## Wave-based survival director.
+##
+## A preparation phase counts down between waves. When it ends the director
+## spawns a progressively stronger composition at dynamic points around the
+## battlefield perimeter, tracks those actors independently of their spawn
+## points, and rewards the outpost when the last one falls. The Habitat is the
+## fail condition; losing it ends the run and offers a restart through the HUD.
+
+signal phase_changed(phase: StringName)
+signal wave_started(wave: int, enemy_count: int)
+signal wave_completed(wave: int, reward: int)
+signal enemies_changed(remaining: int, total: int)
+signal game_over(wave: int)
+signal notice(message: String, is_error: bool)
 
 const MireBruteScene = preload("res://scenes/mire_brute.tscn")
 const StormMantisScene = preload("res://scenes/storm_mantis.tscn")
-const ENEMY_GROUP := &"enemies"
+const Layout = preload("res://scripts/world_layout.gd")
 
-@export var wave_size := 6
-@export var max_alive := 18
-@export var wave_interval := 24.0
-@export var first_wave_delay := 3.0
-@export_range(0.0, 1.0) var mire_brute_chance := 0.62
+const DIRECTOR_GROUP := &"wave_director"
+const ENEMY_GROUP := &"enemies"
+const HABITAT_GROUP := &"habitat"
+const NAV_GROUP := &"battlefield_navigation"
+
+const PHASE_PREPARATION := &"preparation"
+const PHASE_COMBAT := &"combat"
+const PHASE_GAME_OVER := &"game_over"
+
+@export_range(0.0, 120.0) var first_preparation_time := 12.0
+@export_range(0.0, 120.0) var preparation_time := 15.0
+@export var base_wave_size := 4
+@export_range(0.0, 8.0) var wave_size_growth := 1.4
+@export var max_wave_size := 24
+@export_range(10.0, 90.0) var spawn_radius := 66.0
+@export_range(0.0, 1.0) var mantis_chance_start := 0.15
+@export_range(0.0, 1.0) var mantis_chance_per_wave := 0.05
+@export_range(0.0, 1.0) var mantis_chance_max := 0.6
+@export var reward_base := 60
+@export var reward_per_wave := 30
+@export_range(0.0, 0.5) var health_growth := 0.14
+@export_range(0.0, 0.5) var damage_growth := 0.1
+@export_range(0.0, 0.2) var speed_growth := 0.025
+@export var elite_interval := 5
+@export_range(1.0, 4.0) var elite_health_multiplier := 1.8
+@export_range(1.0, 4.0) var elite_damage_multiplier := 1.35
 @export var mire_brute_speed := Vector2(2.1, 3.3)
 @export var storm_mantis_speed := Vector2(3.2, 4.8)
 
-var _lanes: Array[Node3D] = []
-var _timer := 0.0
+var _wave := 0
+var _phase: StringName = PHASE_PREPARATION
+var _phase_timer := 0.0
+var _wave_total := 0
+var _active_enemies: Array[Node3D] = []
+var _started := false
+var _game_over := false
 var _counter := 0
+
+var _habitat: Node3D
+var _economy: Node
+var _navigation: Node
+var _lanes: Array[Node3D] = []
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
-	var lanes_root := get_parent().get_node_or_null("AttackLanes")
-	if lanes_root != null:
-		for child in lanes_root.get_children():
-			if child is Node3D and str(child.name).begins_with("AttackLane"):
-				_lanes.append(child)
+	add_to_group(DIRECTOR_GROUP)
 	_rng.seed = hash(get_path())
-	_timer = first_wave_delay
+	_collect_lanes()
+	_bind_references()
+	_wave = 0
+	_phase = PHASE_PREPARATION
+	_phase_timer = maxf(0.0, first_preparation_time)
+	_started = true
+	phase_changed.emit(_phase)
 
 func _process(delta: float) -> void:
-	_timer -= delta
-	if _timer > 0.0:
+	if not _started or _game_over:
 		return
-	_timer = wave_interval
-	_spawn_wave()
-
-func _spawn_wave() -> void:
-	var alive := get_tree().get_nodes_in_group(ENEMY_GROUP).size()
-	var count := clampi(max_alive - alive, 0, wave_size)
-	if count <= 0:
+	_sync_references()
+	if _habitat_destroyed():
+		_trigger_game_over()
 		return
-	var free_lanes: Array[Node3D] = []
-	for lane in _lanes:
-		if not _lane_occupied(lane):
-			free_lanes.append(lane)
-	for i in count:
-		if free_lanes.is_empty():
-			return
-		var lane: Node3D = free_lanes.pop_at(_rng.randi_range(0, free_lanes.size() - 1))
-		_spawn_enemy(lane)
+	if _phase == PHASE_PREPARATION:
+		_phase_timer = maxf(0.0, _phase_timer - delta)
+		if _phase_timer <= 0.0:
+			_start_wave()
+	elif _phase == PHASE_COMBAT:
+		_prune_active()
+		if _active_enemies.is_empty():
+			_complete_wave()
 
-func _lane_occupied(lane: Node3D) -> bool:
-	for child in lane.get_children():
-		if child.is_in_group(ENEMY_GROUP):
-			return true
-	return false
+func _sync_references() -> void:
+	if _navigation == null or not is_instance_valid(_navigation):
+		_navigation = get_tree().get_first_node_in_group(NAV_GROUP)
+		if _navigation == null and get_parent() != null:
+			_navigation = get_parent().get_node_or_null("Navigation")
+	if _economy == null or not is_instance_valid(_economy):
+		_economy = _find_economy()
+	if _habitat == null or not is_instance_valid(_habitat):
+		_bind_habitat()
 
-func _spawn_enemy(lane: Node3D) -> void:
-	var mantis := _rng.randf() > mire_brute_chance
-	var enemy := (StormMantisScene if mantis else MireBruteScene).instantiate() as Node3D
+func _bind_references() -> void:
+	_navigation = get_tree().get_first_node_in_group(NAV_GROUP)
+	if _navigation == null and get_parent() != null:
+		_navigation = get_parent().get_node_or_null("Navigation")
+	_economy = _find_economy()
+	_bind_habitat()
+
+func _bind_habitat() -> void:
+	_habitat = get_tree().get_first_node_in_group(HABITAT_GROUP) as Node3D
+	if _habitat == null or not _habitat.has_signal("destroyed"):
+		return
+	var handler := Callable(self, "_on_habitat_destroyed")
+	if not _habitat.is_connected("destroyed", handler):
+		_habitat.connect("destroyed", handler)
+
+func _find_economy() -> Node:
+	var node := get_parent()
+	while node != null:
+		var economy := node.get_node_or_null("Economy")
+		if economy != null:
+			return economy
+		node = node.get_parent()
+	return get_tree().get_first_node_in_group("economy")
+
+func _collect_lanes() -> void:
+	_lanes.clear()
+	var parent := get_parent()
+	if parent == null:
+		return
+	var lanes_root := parent.get_node_or_null("AttackLanes")
+	if lanes_root == null:
+		return
+	for child in lanes_root.get_children():
+		if child is Node3D and str(child.name).begins_with("AttackLane"):
+			_lanes.append(child)
+
+func _habitat_destroyed() -> bool:
+	if _habitat == null or not is_instance_valid(_habitat):
+		return false
+	if _habitat.has_method("is_destroyed") and _habitat.is_destroyed():
+		return true
+	return _habitat.has_method("get_health") and float(_habitat.get_health()) <= 0.0
+
+func _start_wave() -> void:
+	_wave += 1
+	_phase = PHASE_COMBAT
+	_phase_timer = 0.0
+	_wave_total = wave_enemy_count(_wave)
+	phase_changed.emit(_phase)
+	_spawn_wave(_wave, _wave_total)
+	wave_started.emit(_wave, _wave_total)
+	enemies_changed.emit(_active_enemies.size(), _wave_total)
+	var elite := _is_elite_wave(_wave)
+	notice.emit(
+		"WAVE %02d %s • %d HOSTILES INBOUND" % [_wave, "ELITE" if elite else "STARTED", _wave_total],
+		false)
+
+func _complete_wave() -> void:
+	var finished := _wave
+	var reward := reward_for_wave(finished)
+	if _economy != null and is_instance_valid(_economy) and _economy.has_method("add_materials"):
+		_economy.add_materials(float(reward))
+	_phase = PHASE_PREPARATION
+	_phase_timer = maxf(0.0, preparation_time)
+	wave_completed.emit(finished, reward)
+	phase_changed.emit(_phase)
+	enemies_changed.emit(0, 0)
+	notice.emit("WAVE %02d CLEARED • +%d MATERIALS" % [finished, reward], false)
+
+func _spawn_wave(wave: int, count: int) -> void:
+	var health_multiplier := _health_multiplier(wave)
+	var damage_multiplier := _damage_multiplier(wave)
+	var speed_multiplier := _speed_multiplier(wave)
+	var mantis_count := _mantis_count(wave, count)
+	var start_angle := _rng.randf_range(0.0, TAU)
+	var spread := (TAU / float(count)) * 0.24
+	for index in count:
+		var angle := start_angle + TAU * float(index) / float(maxi(count, 1))
+		angle += _rng.randf_range(-spread, spread)
+		var mantis := index < mantis_count
+		_spawn_enemy(angle, wave, mantis, health_multiplier, damage_multiplier, speed_multiplier)
+
+func wave_enemy_count(wave: int) -> int:
+	var grown := base_wave_size + int(round(float(maxi(wave, 1) - 1) * wave_size_growth))
+	return clampi(grown, 1, max_wave_size)
+
+func reward_for_wave(wave: int) -> int:
+	var reward := reward_base + maxi(wave - 1, 0) * reward_per_wave
+	if _is_elite_wave(wave):
+		reward = int(round(float(reward) * 1.5))
+	return reward
+
+func _is_elite_wave(wave: int) -> bool:
+	return elite_interval > 0 and wave % elite_interval == 0
+
+func _mantis_count(wave: int, count: int) -> int:
+	if wave < 2:
+		return 0
+	var chance := clampf(mantis_chance_start + float(wave - 2) * mantis_chance_per_wave, 0.0, mantis_chance_max)
+	return clampi(int(round(float(count) * chance)), 1, count)
+
+func _health_multiplier(wave: int) -> float:
+	var value := 1.0 + float(maxi(wave, 1) - 1) * health_growth
+	if _is_elite_wave(wave):
+		value *= elite_health_multiplier
+	return value
+
+func _damage_multiplier(wave: int) -> float:
+	var value := 1.0 + float(maxi(wave, 1) - 1) * damage_growth
+	if _is_elite_wave(wave):
+		value *= elite_damage_multiplier
+	return value
+
+func _speed_multiplier(wave: int) -> float:
+	return minf(1.4, 1.0 + float(maxi(wave, 1) - 1) * speed_growth)
+
+func _spawn_enemy(angle: float, wave: int, mantis: bool,
+		health_multiplier: float, damage_multiplier: float, speed_multiplier: float) -> void:
+	var scene := StormMantisScene if mantis else MireBruteScene
+	var enemy := scene.instantiate() as Node3D
 	_counter += 1
-	enemy.name = ("StormMantisWave%03d" if mantis else "MireBruteWave%03d") % _counter
-	if mantis:
-		enemy.set("travel_speed", _rng.randf_range(storm_mantis_speed.x, storm_mantis_speed.y))
-	else:
-		enemy.set("travel_speed", _rng.randf_range(mire_brute_speed.x, mire_brute_speed.y))
-	var spawn := lane.get_node_or_null("EnemySpawn") as Node3D
-	lane.add_child(enemy)
-	enemy.global_position = spawn.global_position if spawn != null else lane.global_position
+	var kind := "StormMantis" if mantis else "MireBrute"
+	enemy.name = "%sWave%02dUnit%03d" % [kind, wave, _counter]
+
+	var base_health := float(enemy.get("max_health"))
+	enemy.set("max_health", base_health * health_multiplier)
+	enemy.set("health", base_health * health_multiplier)
+	var speed_range := storm_mantis_speed if mantis else mire_brute_speed
+	enemy.set("travel_speed", _rng.randf_range(speed_range.x, speed_range.y) * speed_multiplier)
+	var navigator := enemy.get_node_or_null("Navigator")
+	if navigator != null:
+		navigator.set("attack_damage", float(navigator.get("attack_damage")) * damage_multiplier)
+
+	add_child(enemy)
+	enemy.global_position = _spawn_point(angle, _counter)
+	_register_enemy(enemy)
+	enemies_changed.emit(_active_enemies.size(), _wave_total)
+
+func _spawn_point(angle: float, index: int) -> Vector3:
+	var radius := spawn_radius * _rng.randf_range(0.94, 1.0)
+	var point := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+	if _navigation != null and is_instance_valid(_navigation) and _navigation.has_method("is_initialized") and _navigation.is_initialized():
+		for attempt in 8:
+			var candidate := point
+			if attempt > 0:
+				var shift := _rng.randf_range(-0.06, 0.06)
+				candidate = Vector3(cos(angle + shift) * radius, 0.0, sin(angle + shift) * radius)
+			candidate.y = float(_navigation.height_at(candidate))
+			if not _navigation.has_method("is_walkable_at") or _navigation.is_walkable_at(candidate):
+				return candidate
+		point.y = float(_navigation.height_at(point))
+		return point
+	var lane := _lane_fallback(index)
+	if lane != null:
+		return lane.global_position
+	point.y = 0.2
+	return point
+
+func _lane_fallback(index: int) -> Node3D:
+	if _lanes.is_empty():
+		return null
+	var lane: Node3D = _lanes[index % _lanes.size()]
+	var marker := lane.get_node_or_null("EnemySpawn") as Node3D
+	return marker if marker != null else lane
+
+func _register_enemy(enemy: Node3D) -> void:
+	if enemy == null or not is_instance_valid(enemy):
+		return
+	_active_enemies.append(enemy)
+	enemy.connect("defeated", _on_enemy_removed.bind(enemy), CONNECT_ONE_SHOT)
+	enemy.tree_exiting.connect(_on_enemy_removed.bind(enemy), CONNECT_ONE_SHOT)
+
+func _on_enemy_removed(enemy: Node3D) -> void:
+	if _active_enemies.has(enemy):
+		_active_enemies.erase(enemy)
+		enemies_changed.emit(_active_enemies.size(), _wave_total)
+
+func _prune_active() -> void:
+	var changed := false
+	for index in range(_active_enemies.size() - 1, -1, -1):
+		var enemy := _active_enemies[index]
+		if enemy == null or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+			_active_enemies.remove_at(index)
+			changed = true
+	if changed:
+		enemies_changed.emit(_active_enemies.size(), _wave_total)
+
+func _on_habitat_destroyed() -> void:
+	_trigger_game_over()
+
+func _trigger_game_over() -> void:
+	if _game_over:
+		return
+	_game_over = true
+	_phase = PHASE_GAME_OVER
+	for enemy in _active_enemies:
+		if not is_instance_valid(enemy):
+			continue
+		var navigator := enemy.get_node_or_null("Navigator")
+		if navigator != null and navigator.has_method("stop"):
+			navigator.stop()
+	_active_enemies.clear()
+	phase_changed.emit(_phase)
+	enemies_changed.emit(0, 0)
+	game_over.emit(_wave)
+
+func is_game_over() -> bool:
+	return _game_over
+
+func get_phase() -> StringName:
+	return _phase
+
+func get_wave() -> int:
+	return _wave
+
+func get_next_wave() -> int:
+	return _wave + 1
+
+func get_phase_time_remaining() -> float:
+	return _phase_timer if _phase == PHASE_PREPARATION else 0.0
+
+func get_time_until_next_wave() -> float:
+	return get_phase_time_remaining()
+
+func get_remaining_enemies() -> int:
+	return _active_enemies.size()
+
+func get_active_enemies() -> Array[Node3D]:
+	var copy: Array[Node3D] = []
+	copy.assign(_active_enemies)
+	return copy
+
+func get_wave_total() -> int:
+	return _wave_total
+
+func get_habitat() -> Node3D:
+	return _habitat if _habitat != null and is_instance_valid(_habitat) else null
+
+## Skips the current preparation countdown. Useful for debugging and tests.
+func skip_preparation() -> void:
+	if _phase == PHASE_PREPARATION and not _game_over:
+		_phase_timer = 0.0
+
+func restart_game() -> void:
+	get_tree().call_deferred("reload_current_scene")
