@@ -137,11 +137,11 @@ func _sync() -> void:
 	match phase:
 		&"preparation":
 			_wave_label.text = "WAVE %02d INCOMING" % next_wave
-			_phase_label.text = "PREPARATION PHASE • BUILD AND REPAIR"
+			_phase_label.text = "PREPARATION PHASE â€¢ BUILD AND REPAIR"
 			_time_label.text = "NEXT WAVE IN   %s" % _clock(time_left)
 		&"combat":
 			_wave_label.text = "WAVE %02d" % wave
-			_phase_label.text = "WAVE ACTIVE • HOLD THE LINE"
+			_phase_label.text = "WAVE ACTIVE â€¢ HOLD THE LINE"
 			_time_label.text = "NEXT WAVE   AFTER CLEARANCE"
 		_:
 			_wave_label.text = "WAVE %02d ENDED" % wave
@@ -186,7 +186,7 @@ func _sync_detection() -> void:
 	var contacts: Array = beacon.call("get_detected_contacts")
 	var nearest := float(beacon.call("nearest_contact_distance"))
 	if contacts.is_empty():
-		_detect_label.text = "BEACON SCANNING   •   NO CONTACTS"
+		_detect_label.text = "BEACON SCANNING   â€¢   NO CONTACTS"
 		return
 	_detect_label.text = "BEACON TRACKING   %d CONTACTS   /   NEAREST %.0f m" % [contacts.size(), nearest]
 
@@ -196,7 +196,7 @@ func _sync_intel(next_wave: int) -> void:
 		_intel_label.text = "INTEL   OFFLINE"
 		return
 	if not bool(comms.call("provides_intel")):
-		_intel_label.text = "INTEL   OFFLINE • COMMS ARRAY NEEDS POWER"
+		_intel_label.text = "INTEL   OFFLINE â€¢ COMMS ARRAY NEEDS POWER"
 		return
 	var level := int(comms.call("intel_level"))
 	var previews: Array = _director.call("get_wave_previews", level)
@@ -207,12 +207,13 @@ func _sync_intel(next_wave: int) -> void:
 
 func _preview_text(preview: Dictionary) -> String:
 	var elite := "E" if bool(preview.get("elite", false)) else ""
-	return "W%02d %dB+%dM+%dS%s" % [
+	return "W%02d %dB+%dM+%dS+%dC%s" % [
 		int(preview.get("wave", 0)), int(preview.get("brutes", 0)),
-		int(preview.get("mantises", 0)), int(preview.get("sentinels", 0)), elite]
+		int(preview.get("mantises", 0)), int(preview.get("sentinels", 0)),
+		int(preview.get("swarms", 0)), elite]
 
 func _on_wave_completed(_wave: int, reward: int) -> void:
-	_show_notice("WAVE CLEARED • +%d MATERIALS" % reward, false)
+	_show_notice("WAVE CLEARED â€¢ +%d MATERIALS" % reward, false)
 
 func _on_notice(message: String, is_error: bool) -> void:
 	_show_notice(message, is_error)

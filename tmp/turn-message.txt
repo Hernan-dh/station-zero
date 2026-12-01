@@ -1,0 +1,3 @@
+Add the Shard Swarm unit
+
+Gamerl-Turn: {"prompts": ["look at the sz_concept_5.png and implement the Shard Swarm as a unit"], "agent": "codex", "model": "gpt-6.2"}
