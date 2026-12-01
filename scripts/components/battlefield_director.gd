@@ -17,8 +17,10 @@ signal notice(message: String, is_error: bool)
 const MireBruteScene = preload("res://scenes/mire_brute.tscn")
 const StormMantisScene = preload("res://scenes/storm_mantis.tscn")
 const SunlanceSentinelScene = preload("res://scenes/sunlance_sentinel.tscn")
+const ShardSwarmScene = preload("res://scenes/shard_swarm.tscn")
 const Layout = preload("res://scripts/world_layout.gd")
 
+const KIND_SWARM := &"swarm"
 const KIND_BRUTE := &"brute"
 const KIND_MANTIS := &"mantis"
 const KIND_SENTINEL := &"sentinel"
@@ -46,6 +48,8 @@ const PHASE_GAME_OVER := &"game_over"
 @export_range(0.0, 1.0) var sentinel_chance_per_wave := 0.04
 @export_range(0.0, 1.0) var sentinel_chance_max := 0.32
 @export_range(1, 20) var sentinel_wave_start := 4
+@export_range(1, 20) var swarm_wave_start := 3
+@export var shard_swarm_speed := Vector2(4.0, 5.2)
 @export var reward_base := 60
 @export var reward_per_wave := 30
 @export_range(0.0, 0.5) var health_growth := 0.14
@@ -160,7 +164,7 @@ func _start_wave() -> void:
 	enemies_changed.emit(_active_enemies.size(), _wave_total)
 	var elite := _is_elite_wave(_wave)
 	notice.emit(
-		"WAVE %02d %s • %d HOSTILES INBOUND" % [_wave, "ELITE" if elite else "STARTED", _wave_total],
+		"WAVE %02d %s â€¢ %d HOSTILES INBOUND" % [_wave, "ELITE" if elite else "STARTED", _wave_total],
 		false)
 
 func _complete_wave() -> void:
@@ -173,14 +177,15 @@ func _complete_wave() -> void:
 	wave_completed.emit(finished, reward)
 	phase_changed.emit(_phase)
 	enemies_changed.emit(0, 0)
-	notice.emit("WAVE %02d CLEARED • +%d MATERIALS" % [finished, reward], false)
+	notice.emit("WAVE %02d CLEARED â€¢ +%d MATERIALS" % [finished, reward], false)
 
 func _spawn_wave(wave: int, count: int) -> void:
 	var health_multiplier := _health_multiplier(wave)
 	var damage_multiplier := _damage_multiplier(wave)
 	var speed_multiplier := _speed_multiplier(wave)
 	var sentinel_count := _sentinel_count(wave, count)
-	var mantis_count := _mantis_count(wave, count - sentinel_count)
+	var swarm_count := _swarm_count(wave, count - sentinel_count)
+	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count)
 	var start_angle := _rng.randf_range(0.0, TAU)
 	var spread := (TAU / float(count)) * 0.24
 	for index in count:
@@ -189,7 +194,9 @@ func _spawn_wave(wave: int, count: int) -> void:
 		var kind := KIND_BRUTE
 		if index < sentinel_count:
 			kind = KIND_SENTINEL
-		elif index < sentinel_count + mantis_count:
+		elif index < sentinel_count + swarm_count:
+			kind = KIND_SWARM
+		elif index < sentinel_count + swarm_count + mantis_count:
 			kind = KIND_MANTIS
 		_spawn_enemy(angle, wave, kind, health_multiplier, damage_multiplier, speed_multiplier)
 
@@ -208,13 +215,15 @@ func reward_for_wave(wave: int) -> int:
 func get_wave_preview(wave: int) -> Dictionary:
 	var count := wave_enemy_count(wave)
 	var sentinels := _sentinel_count(wave, count)
-	var mantises := _mantis_count(wave, count - sentinels)
+	var swarms := _swarm_count(wave, count - sentinels)
+	var mantises := _mantis_count(wave, count - sentinels - swarms)
 	return {
 		"wave": wave,
 		"count": count,
 		"mantises": mantises,
 		"sentinels": sentinels,
-		"brutes": maxi(0, count - sentinels - mantises),
+		"swarms": swarms,
+		"brutes": maxi(0, count - sentinels - swarms - mantises),
 		"elite": _is_elite_wave(wave),
 		"health_multiplier": _health_multiplier(wave),
 		"damage_multiplier": _damage_multiplier(wave),
@@ -229,6 +238,11 @@ func get_wave_previews(levels: int) -> Array[Dictionary]:
 
 func _is_elite_wave(wave: int) -> bool:
 	return elite_interval > 0 and wave % elite_interval == 0
+
+func _swarm_count(wave: int, count: int) -> int:
+	if wave < swarm_wave_start or count <= 0:
+		return 0
+	return clampi(int(round(float(count) * 0.2)), 1, count)
 
 func _mantis_count(wave: int, count: int) -> int:
 	if wave < 2 or count <= 0:
@@ -264,6 +278,10 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	var kind_name := "MireBrute"
 	var speed_range := mire_brute_speed
 	match kind:
+		KIND_SWARM:
+			scene = ShardSwarmScene
+			kind_name = "ShardSwarm"
+			speed_range = shard_swarm_speed
 		KIND_SENTINEL:
 			scene = SunlanceSentinelScene
 			kind_name = "SunlanceSentinel"
