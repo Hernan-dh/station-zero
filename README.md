@@ -80,8 +80,8 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   construction panel and resource indicators.
 - `scripts/components/battlefield_director.gd` â€” wave-based survival loop. A
   preparation phase counts down between waves, then a progressively stronger
-  composition of Mire Brutes, Storm Mantises, Shard Swarms and Sunlance Sentinels spawns at
-  dynamic points around the perimeter. Shard Swarms join from wave three as fast flying attackers; Sentinels join later waves as the heavy
+  composition of Mire Brutes, Storm Mantises, Shard Swarms, Phantom Reavers and Sunlance Sentinels spawns at
+  dynamic points around the perimeter. Shard Swarms and Phantom Reavers join from wave three as fast flying and ground attackers; Sentinels join later waves as the heavy
   flying beam unit. Active enemies are tracked independently of their spawn
   markers; fallback lanes are discovered through the `enemy_approaches` group,
   not by scene node names. Clearing the wave pays construction materials and
@@ -110,7 +110,7 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   flying actors of any faction. It owns health and death, faction groups, target
   acquisition, basic attack execution, ability cooldowns, status effects and the
   shared animation state machine. `mire_brute.gd`, `storm_mantis.gd`,
-  `sunlance_sentinel.gd`, `shard_swarm.gd` and the Portal Gate's `reinforcement.gd` all extend it,
+  `sunlance_sentinel.gd`, `shard_swarm.gd`, `phantom_reaver.gd` and the Portal Gate's `reinforcement.gd` all extend it,
   so allied and enemy units share the same gameplay contract. Units join
   `combat_units`, `units`, their `faction_*` group and the legacy `enemies` or
   `allies` group used by the HUD, defenses and waves. Enemies auto-engage hostile units they encounter while

@@ -18,8 +18,10 @@ const MireBruteScene = preload("res://scenes/mire_brute.tscn")
 const StormMantisScene = preload("res://scenes/storm_mantis.tscn")
 const SunlanceSentinelScene = preload("res://scenes/sunlance_sentinel.tscn")
 const ShardSwarmScene = preload("res://scenes/shard_swarm.tscn")
+const PhantomReaverScene = preload("res://scenes/phantom_reaver.tscn")
 const Layout = preload("res://scripts/world_layout.gd")
 
+const KIND_REAVER := &"reaver"
 const KIND_SWARM := &"swarm"
 const KIND_BRUTE := &"brute"
 const KIND_MANTIS := &"mantis"
@@ -50,6 +52,8 @@ const PHASE_GAME_OVER := &"game_over"
 @export_range(1, 20) var sentinel_wave_start := 4
 @export_range(1, 20) var swarm_wave_start := 3
 @export var shard_swarm_speed := Vector2(4.0, 5.2)
+@export_range(1, 20) var reaver_wave_start := 3
+@export var phantom_reaver_speed := Vector2(4.2, 5.4)
 @export var reward_base := 60
 @export var reward_per_wave := 30
 @export_range(0.0, 0.5) var health_growth := 0.14
@@ -164,7 +168,7 @@ func _start_wave() -> void:
 	enemies_changed.emit(_active_enemies.size(), _wave_total)
 	var elite := _is_elite_wave(_wave)
 	notice.emit(
-		"WAVE %02d %s â€¢ %d HOSTILES INBOUND" % [_wave, "ELITE" if elite else "STARTED", _wave_total],
+		"WAVE %02d %s Ã¢â‚¬Â¢ %d HOSTILES INBOUND" % [_wave, "ELITE" if elite else "STARTED", _wave_total],
 		false)
 
 func _complete_wave() -> void:
@@ -177,7 +181,7 @@ func _complete_wave() -> void:
 	wave_completed.emit(finished, reward)
 	phase_changed.emit(_phase)
 	enemies_changed.emit(0, 0)
-	notice.emit("WAVE %02d CLEARED â€¢ +%d MATERIALS" % [finished, reward], false)
+	notice.emit("WAVE %02d CLEARED Ã¢â‚¬Â¢ +%d MATERIALS" % [finished, reward], false)
 
 func _spawn_wave(wave: int, count: int) -> void:
 	var health_multiplier := _health_multiplier(wave)
@@ -185,7 +189,8 @@ func _spawn_wave(wave: int, count: int) -> void:
 	var speed_multiplier := _speed_multiplier(wave)
 	var sentinel_count := _sentinel_count(wave, count)
 	var swarm_count := _swarm_count(wave, count - sentinel_count)
-	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count)
+	var reaver_count := _reaver_count(wave, count - sentinel_count - swarm_count)
+	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count - reaver_count)
 	var start_angle := _rng.randf_range(0.0, TAU)
 	var spread := (TAU / float(count)) * 0.24
 	for index in count:
@@ -196,7 +201,9 @@ func _spawn_wave(wave: int, count: int) -> void:
 			kind = KIND_SENTINEL
 		elif index < sentinel_count + swarm_count:
 			kind = KIND_SWARM
-		elif index < sentinel_count + swarm_count + mantis_count:
+		elif index < sentinel_count + swarm_count + reaver_count:
+			kind = KIND_REAVER
+		elif index < sentinel_count + swarm_count + reaver_count + mantis_count:
 			kind = KIND_MANTIS
 		_spawn_enemy(angle, wave, kind, health_multiplier, damage_multiplier, speed_multiplier)
 
@@ -216,14 +223,16 @@ func get_wave_preview(wave: int) -> Dictionary:
 	var count := wave_enemy_count(wave)
 	var sentinels := _sentinel_count(wave, count)
 	var swarms := _swarm_count(wave, count - sentinels)
-	var mantises := _mantis_count(wave, count - sentinels - swarms)
+	var reavers := _reaver_count(wave, count - sentinels - swarms)
+	var mantises := _mantis_count(wave, count - sentinels - swarms - reavers)
 	return {
 		"wave": wave,
 		"count": count,
 		"mantises": mantises,
 		"sentinels": sentinels,
 		"swarms": swarms,
-		"brutes": maxi(0, count - sentinels - swarms - mantises),
+		"reavers": reavers,
+		"brutes": maxi(0, count - sentinels - swarms - reavers - mantises),
 		"elite": _is_elite_wave(wave),
 		"health_multiplier": _health_multiplier(wave),
 		"damage_multiplier": _damage_multiplier(wave),
@@ -238,6 +247,11 @@ func get_wave_previews(levels: int) -> Array[Dictionary]:
 
 func _is_elite_wave(wave: int) -> bool:
 	return elite_interval > 0 and wave % elite_interval == 0
+
+func _reaver_count(wave: int, count: int) -> int:
+	if wave < reaver_wave_start or count <= 0:
+		return 0
+	return clampi(int(round(float(count) * 0.18)), 1, count)
 
 func _swarm_count(wave: int, count: int) -> int:
 	if wave < swarm_wave_start or count <= 0:
@@ -278,6 +292,10 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	var kind_name := "MireBrute"
 	var speed_range := mire_brute_speed
 	match kind:
+		KIND_REAVER:
+			scene = PhantomReaverScene
+			kind_name = "PhantomReaver"
+			speed_range = phantom_reaver_speed
 		KIND_SWARM:
 			scene = ShardSwarmScene
 			kind_name = "ShardSwarm"

@@ -44,24 +44,37 @@ func _build_swarm() -> void:
 	core.mesh = core_mesh
 	core.material_override = core_material
 	$Model.add_child(core)
-	# Pointed, faceted double pyramids with a narrow luminous edge.
+	# Each crystal has two sharp tips and contrasting luminous facets.
+	var crystal := _crystal_mesh()
 	for i in 14:
 		var pivot := Node3D.new()
 		$Model.add_child(pivot)
 		_shards.append(pivot)
 		var blade := MeshInstance3D.new()
-		var mesh := PrismMesh.new()
-		mesh.size = Vector3(0.22 + 0.035 * (i % 3), 0.7 + 0.12 * (i % 4), 0.13)
-		blade.mesh = mesh
-		blade.material_override = violet if i % 3 == 0 else cyan
-		pivot.add_child(blade)
+		blade.mesh = crystal
+		blade.set_surface_override_material(0, violet)
+		blade.set_surface_override_material(1, cyan)
+		blade.scale = Vector3(0.85 + 0.12 * (i % 3), 0.7 + 0.18 * (i % 4), 0.85)
 		blade.rotation.z = PI * 0.5
-		var inset := MeshInstance3D.new()
-		var inner := PrismMesh.new()
-		inner.size = Vector3(mesh.size.x * 0.65, mesh.size.y * 0.82, mesh.size.z * 1.1)
-		inset.mesh = inner
-		inset.material_override = violet
-		blade.add_child(inset)
+		pivot.add_child(blade)
+
+func _crystal_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var ring := [Vector3(0.16, 0.0, 0.0), Vector3(0.0, 0.0, 0.10),
+		Vector3(-0.16, 0.0, 0.0), Vector3(0.0, 0.0, -0.10)]
+	for facet in 2:
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 4:
+			if i % 2 != facet:
+				continue
+			var a: Vector3 = ring[i]
+			var b: Vector3 = ring[(i + 1) % 4]
+			for vertex in [Vector3(0, 0.55, 0), b, a, Vector3(0, -0.55, 0), a, b]:
+				surface.add_vertex(vertex)
+		surface.generate_normals()
+		surface.commit(mesh)
+	return mesh
 
 func _process(delta: float) -> void:
 	_elapsed += delta
@@ -69,7 +82,7 @@ func _process(delta: float) -> void:
 	_core_light.light_energy = 1.1 + 0.3 * sin(_elapsed * 4.0) + _flash * 1.5
 	for i in _shards.size():
 		var angle := TAU * float(i) / float(_shards.size()) + _elapsed * (0.8 if i % 2 == 0 else -0.6)
-		var radius := 0.65 + 0.18 * float(i % 4)
+		var radius := 0.65 + 0.18 * float(i % 4) + _flash * 0.16
 		var shard := _shards[i]
 		shard.position = Vector3(cos(angle) * radius, sin(angle * 1.7 + i) * 0.45, sin(angle) * radius)
 		shard.rotation = Vector3(0.3 * sin(_elapsed + i), -angle, 0.3 * cos(_elapsed * 1.3 + i))

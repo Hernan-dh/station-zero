@@ -1,0 +1,52 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/components/phantom_reaver.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/components/enemy_navigator.gd" id="2"]
+
+[sub_resource type="StandardMaterial3D" id="TrailMaterial"]
+transparency = 1
+shading_mode = 0
+blend_mode = 1
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.65, 0.25, 1, 0.5)
+
+[sub_resource type="BoxMesh" id="TrailMesh"]
+material = SubResource("TrailMaterial")
+size = Vector3(0.65, 0.025, 0.08)
+
+[sub_resource type="BoxShape3D" id="BodyShape"]
+size = Vector3(1.1, 1.5, 2.5)
+
+[node name="PhantomReaver" type="Node3D" groups=["enemy_models", "enemies"]]
+script = ExtResource("1")
+metadata/display_name = "Phantom Reaver"
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="PhaseTrail" type="CPUParticles3D" parent="."]
+position = Vector3(0, 1.2, 0.5)
+emitting = false
+amount = 22
+lifetime = 0.55
+mesh = SubResource("TrailMesh")
+emission_shape = 2
+emission_box_extents = Vector3(0.5, 0.55, 0.4)
+direction = Vector3(0, 0, 1)
+spread = 18.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 1.0
+initial_velocity_max = 2.5
+scale_amount_min = 0.4
+scale_amount_max = 1.2
+cast_shadow = 0
+metadata/selection_ignore = true
+
+[node name="Navigator" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="SelectionBody" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="Body" type="CollisionShape3D" parent="SelectionBody"]
+position = Vector3(0, 1.05, 0)
+shape = SubResource("BodyShape")
