@@ -1,0 +1,38 @@
+[gd_scene load_steps=6 format=3]
+[ext_resource type="Script" path="res://scripts/components/spore_cannoneer.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/components/enemy_navigator.gd" id="2"]
+[sub_resource type="StandardMaterial3D" id="Glow"]
+shading_mode = 0
+albedo_color = Color(0.8, 0.2, 1, 1)
+[sub_resource type="SphereMesh" id="Spore"]
+material = SubResource("Glow")
+radius = 0.08
+height = 0.16
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(2.5, 3.1, 2.8)
+[node name="SporeCannoneer" type="Node3D" groups=["enemy_models", "enemies"]]
+script = ExtResource("1")
+metadata/display_name = "Spore Cannoneer"
+[node name="Model" type="Node3D" parent="."]
+[node name="Spores" type="CPUParticles3D" parent="."]
+position = Vector3(0, 2.8, 0.35)
+emitting = false
+one_shot = true
+explosiveness = 0.85
+amount = 22
+lifetime = 0.8
+mesh = SubResource("Spore")
+direction = Vector3(0, 0.2, -1)
+spread = 18.0
+gravity = Vector3(0, -0.4, 0)
+initial_velocity_min = 5.0
+initial_velocity_max = 9.0
+cast_shadow = 0
+metadata/selection_ignore = true
+[node name="Navigator" type="Node" parent="."]
+script = ExtResource("2")
+[node name="SelectionBody" type="StaticBody3D" parent="."]
+collision_mask = 0
+[node name="Shape" type="CollisionShape3D" parent="SelectionBody"]
+position = Vector3(0, 1.55, 0)
+shape = SubResource("Shape")

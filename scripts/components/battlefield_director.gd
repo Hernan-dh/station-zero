@@ -21,6 +21,8 @@ const ShardSwarmScene = preload("res://scenes/shard_swarm.tscn")
 const PhantomReaverScene = preload("res://scenes/phantom_reaver.tscn")
 const Layout = preload("res://scripts/world_layout.gd")
 
+const SporeCannoneerScene = preload("res://scenes/spore_cannoneer.tscn")
+const KIND_CANNONEER := &"cannoneer"
 const KIND_REAVER := &"reaver"
 const KIND_SWARM := &"swarm"
 const KIND_BRUTE := &"brute"
@@ -208,7 +210,8 @@ func _spawn_wave(wave: int, count: int) -> void:
 	var sentinel_count := _sentinel_count(wave, count)
 	var swarm_count := _swarm_count(wave, count - sentinel_count)
 	var reaver_count := _reaver_count(wave, count - sentinel_count - swarm_count)
-	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count - reaver_count)
+	var cannoneer_count := _cannoneer_count(wave, count - sentinel_count - swarm_count - reaver_count)
+	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count - reaver_count - cannoneer_count)
 	var plan := get_spawn_plan(wave)
 	_pending_spawns.clear()
 	_wave_elapsed = 0.0
@@ -224,7 +227,9 @@ func _spawn_wave(wave: int, count: int) -> void:
 			kind = KIND_SWARM
 		elif index < sentinel_count + swarm_count + reaver_count:
 			kind = KIND_REAVER
-		elif index < sentinel_count + swarm_count + reaver_count + mantis_count:
+		elif index < sentinel_count + swarm_count + reaver_count + cannoneer_count:
+			kind = KIND_CANNONEER
+		elif index < sentinel_count + swarm_count + reaver_count + cannoneer_count + mantis_count:
 			kind = KIND_MANTIS
 		var batch := mini(2, index * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
 		_pending_spawns.append({"time": float(batch) * reinforcement_delay,
@@ -266,7 +271,8 @@ func get_wave_preview(wave: int) -> Dictionary:
 	var sentinels := _sentinel_count(wave, count)
 	var swarms := _swarm_count(wave, count - sentinels)
 	var reavers := _reaver_count(wave, count - sentinels - swarms)
-	var mantises := _mantis_count(wave, count - sentinels - swarms - reavers)
+	var cannoneers := _cannoneer_count(wave, count - sentinels - swarms - reavers)
+	var mantises := _mantis_count(wave, count - sentinels - swarms - reavers - cannoneers)
 	return {
 		"wave": wave,
 		"count": count,
@@ -276,7 +282,8 @@ func get_wave_preview(wave: int) -> Dictionary:
 		"sentinels": sentinels,
 		"swarms": swarms,
 		"reavers": reavers,
-		"brutes": maxi(0, count - sentinels - swarms - reavers - mantises),
+		"cannoneers": cannoneers,
+		"brutes": maxi(0, count - sentinels - swarms - reavers - cannoneers - mantises),
 		"elite": _is_elite_wave(wave),
 		"health_multiplier": _health_multiplier(wave),
 		"damage_multiplier": _damage_multiplier(wave),
@@ -291,6 +298,9 @@ func get_wave_previews(levels: int) -> Array[Dictionary]:
 
 func _is_elite_wave(wave: int) -> bool:
 	return elite_interval > 0 and wave % elite_interval == 0
+
+func _cannoneer_count(wave: int, count: int) -> int:
+	return clampi(roundi(count * 0.2), 1, count) if wave >= 4 and count > 0 else 0
 
 func _reaver_count(wave: int, count: int) -> int:
 	if wave < reaver_wave_start or count <= 0:
@@ -336,6 +346,10 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	var kind_name := "MireBrute"
 	var speed_range := mire_brute_speed
 	match kind:
+		KIND_CANNONEER:
+			scene = SporeCannoneerScene
+			kind_name = "SporeCannoneer"
+			speed_range = Vector2(1.6, 2.4)
 		KIND_REAVER:
 			scene = PhantomReaverScene
 			kind_name = "PhantomReaver"
