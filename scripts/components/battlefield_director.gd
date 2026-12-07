@@ -66,6 +66,10 @@ const PHASE_GAME_OVER := &"game_over"
 @export var storm_mantis_speed := Vector2(3.2, 4.8)
 @export var sunlance_sentinel_speed := Vector2(2.5, 3.6)
 
+@export_range(1.0, 30.0) var reinforcement_delay := 6.0
+var _pending_spawns: Array[Dictionary] = []
+var _wave_elapsed := 0.0
+
 var _wave := 0
 var _phase: StringName = PHASE_PREPARATION
 var _phase_timer := 0.0
@@ -104,8 +108,10 @@ func _process(delta: float) -> void:
 		if _phase_timer <= 0.0:
 			_start_wave()
 	elif _phase == PHASE_COMBAT:
+		_wave_elapsed += delta
+		_dispatch_spawns()
 		_prune_active()
-		if _active_enemies.is_empty():
+		if _active_enemies.is_empty() and _pending_spawns.is_empty():
 			_complete_wave()
 
 func _sync_references() -> void:
@@ -165,10 +171,10 @@ func _start_wave() -> void:
 	phase_changed.emit(_phase)
 	_spawn_wave(_wave, _wave_total)
 	wave_started.emit(_wave, _wave_total)
-	enemies_changed.emit(_active_enemies.size(), _wave_total)
+	enemies_changed.emit(get_remaining_enemies(), _wave_total)
 	var elite := _is_elite_wave(_wave)
 	notice.emit(
-		"WAVE %02d %s Ã¢â‚¬Â¢ %d HOSTILES INBOUND" % [_wave, "ELITE" if elite else "STARTED", _wave_total],
+		"WAVE %02d %s Ã¢â‚¬Â¢ %d HOSTILES INBOUND" % [_wave, ("ELITE " if elite else "") + wave_pattern(_wave), _wave_total],
 		false)
 
 func _complete_wave() -> void:
@@ -192,10 +198,13 @@ func _spawn_wave(wave: int, count: int) -> void:
 	var reaver_count := _reaver_count(wave, count - sentinel_count - swarm_count)
 	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count - reaver_count)
 	var start_angle := _rng.randf_range(0.0, TAU)
-	var spread := (TAU / float(count)) * 0.24
+	_pending_spawns.clear()
+	_wave_elapsed = 0.0
+	var pattern := wave_pattern(wave)
 	for index in count:
-		var angle := start_angle + TAU * float(index) / float(maxi(count, 1))
-		angle += _rng.randf_range(-spread, spread)
+		var fronts := 3 if pattern == "MULTI-FRONT" else 1
+		var angle := start_angle + TAU * float(index % fronts) / float(fronts)
+		angle += _rng.randf_range(-0.18, 0.18)
 		var kind := KIND_BRUTE
 		if index < sentinel_count:
 			kind = KIND_SENTINEL
@@ -205,7 +214,23 @@ func _spawn_wave(wave: int, count: int) -> void:
 			kind = KIND_REAVER
 		elif index < sentinel_count + swarm_count + reaver_count + mantis_count:
 			kind = KIND_MANTIS
-		_spawn_enemy(angle, wave, kind, health_multiplier, damage_multiplier, speed_multiplier)
+		var batch := mini(2, index * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
+		_pending_spawns.append({"time": float(batch) * reinforcement_delay,
+			"angle": angle + float(batch) * 0.65, "wave": wave, "kind": kind,
+			"health": health_multiplier, "damage": damage_multiplier, "speed": speed_multiplier})
+	_dispatch_spawns()
+
+func wave_pattern(wave: int) -> String:
+	return ["CONCENTRATED", "MULTI-FRONT", "REINFORCEMENTS"][posmod(wave - 1, 3)]
+
+func _dispatch_spawns() -> void:
+	for i in range(_pending_spawns.size() - 1, -1, -1):
+		var entry := _pending_spawns[i]
+		if float(entry["time"]) > _wave_elapsed:
+			continue
+		_pending_spawns.remove_at(i)
+		_spawn_enemy(entry["angle"], entry["wave"], entry["kind"], entry["health"], entry["damage"], entry["speed"])
+
 
 func wave_enemy_count(wave: int) -> int:
 	var grown := base_wave_size + int(round(float(maxi(wave, 1) - 1) * wave_size_growth))
@@ -228,6 +253,7 @@ func get_wave_preview(wave: int) -> Dictionary:
 	return {
 		"wave": wave,
 		"count": count,
+		"pattern": wave_pattern(wave),
 		"mantises": mantises,
 		"sentinels": sentinels,
 		"swarms": swarms,
@@ -321,7 +347,7 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	add_child(enemy)
 	enemy.global_position = _spawn_point(angle, _counter)
 	_register_enemy(enemy)
-	enemies_changed.emit(_active_enemies.size(), _wave_total)
+	enemies_changed.emit(get_remaining_enemies(), _wave_total)
 
 func _spawn_point(angle: float, index: int) -> Vector3:
 	var radius := spawn_radius * _rng.randf_range(0.94, 1.0)
@@ -360,7 +386,7 @@ func _register_enemy(enemy: Node3D) -> void:
 func _on_enemy_removed(enemy: Node3D) -> void:
 	if _active_enemies.has(enemy):
 		_active_enemies.erase(enemy)
-		enemies_changed.emit(_active_enemies.size(), _wave_total)
+		enemies_changed.emit(get_remaining_enemies(), _wave_total)
 
 func _prune_active() -> void:
 	var changed := false
@@ -370,7 +396,7 @@ func _prune_active() -> void:
 			_active_enemies.remove_at(index)
 			changed = true
 	if changed:
-		enemies_changed.emit(_active_enemies.size(), _wave_total)
+		enemies_changed.emit(get_remaining_enemies(), _wave_total)
 
 func _on_habitat_destroyed() -> void:
 	_trigger_game_over()
@@ -378,6 +404,7 @@ func _on_habitat_destroyed() -> void:
 func _trigger_game_over() -> void:
 	if _game_over:
 		return
+	_pending_spawns.clear()
 	_game_over = true
 	_phase = PHASE_GAME_OVER
 	for enemy in _active_enemies:
@@ -410,7 +437,7 @@ func get_time_until_next_wave() -> float:
 	return get_phase_time_remaining()
 
 func get_remaining_enemies() -> int:
-	return _active_enemies.size()
+	return _active_enemies.size() + _pending_spawns.size()
 
 func get_active_enemies() -> Array[Node3D]:
 	var copy: Array[Node3D] = []

@@ -207,7 +207,8 @@ func _sync_intel(next_wave: int) -> void:
 
 func _preview_text(preview: Dictionary) -> String:
 	var elite := "E" if bool(preview.get("elite", false)) else ""
-	return "W%02d %dB+%dM+%dS+%dC+%dR%s" % [
+	return "%s W%02d %dB+%dM+%dS+%dC+%dR%s" % [
+		str(preview.get("pattern", "")),
 		int(preview.get("wave", 0)), int(preview.get("brutes", 0)),
 		int(preview.get("mantises", 0)), int(preview.get("sentinels", 0)),
 		int(preview.get("swarms", 0)), int(preview.get("reavers", 0)), elite]
