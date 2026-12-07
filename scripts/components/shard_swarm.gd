@@ -1,7 +1,20 @@
 extends "res://scripts/components/combat_unit.gd"
 ## A loose cloud of crystalline blades orbiting a volatile aether core.
 
+const AbilityScript = preload("res://scripts/components/unit_ability.gd")
+const FRAGMENT_ABILITY := &"crystalline_volley"
+
+@export_range(1, 14) var fragments_per_volley := 3
+@export_range(0.1, 30.0) var fragment_regen_time := 5.0
+@export_range(0.1, 30.0) var fragment_interval := 3.5
+@export_range(0.1, 30.0) var fragment_range := 9.0
+@export_range(0.1, 100.0) var fragment_damage := 8.0
+@export_range(1.0, 100.0) var fragment_speed := 18.0
+
+var _fragment_ability: Resource
 var _shards: Array[Node3D] = []
+var _regeneration: Array[float] = []
+var _projectiles: Array[Dictionary] = []
 var _elapsed := 0.0
 var _flash := 0.0
 @onready var _core_light: OmniLight3D = $CoreLight
@@ -20,6 +33,12 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_swarm()
+	_fragment_ability = AbilityScript.new()
+	_fragment_ability.set("id", FRAGMENT_ABILITY)
+	_fragment_ability.set("display_name", "Crystalline Volley")
+	_fragment_ability.set("cooldown", fragment_interval)
+	_fragment_ability.set("range", fragment_range)
+	abilities.append(_fragment_ability)
 	attacked.connect(_on_attacked)
 	super._ready()
 
@@ -50,6 +69,7 @@ func _build_swarm() -> void:
 		var pivot := Node3D.new()
 		$Model.add_child(pivot)
 		_shards.append(pivot)
+		_regeneration.append(0.0)
 		var blade := MeshInstance3D.new()
 		blade.mesh = crystal
 		blade.set_surface_override_material(0, violet)
@@ -75,6 +95,99 @@ func _crystal_mesh() -> ArrayMesh:
 		surface.generate_normals()
 		surface.commit(mesh)
 	return mesh
+
+## A volley consumes orbiting fragments. Each one reforms independently, even
+## when the swarm has no target or is stunned.
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if _defeated:
+		return
+	_regenerate_fragments(delta)
+	_advance_fragments(delta)
+	_fragment_ability.set("cooldown", fragment_interval)
+	_fragment_ability.set("range", fragment_range)
+	if not ability_ready(FRAGMENT_ABILITY) or get_available_fragments() == 0:
+		return
+	var target := Targeting.nearest_hostile(self, get_aim_position(), fragment_range, true, true)
+	if target != null:
+		use_ability(FRAGMENT_ABILITY, target)
+
+func use_ability(reference: Variant, target: Node3D = null) -> bool:
+	var index := _ability_index(reference)
+	var is_volley := index >= 0 and abilities[index] == _fragment_ability
+	if not is_volley:
+		return super.use_ability(reference, target)
+	if target == null or not is_instance_valid(target) or get_available_fragments() == 0:
+		return false
+	if not Targeting.is_alive(target) or not Targeting.is_hostile(self, target):
+		return false
+	if not target.has_method("take_damage") or not Targeting.has_line_of_sight(self, target):
+		return false
+	if not super.use_ability(reference, target):
+		return false
+	_launch_fragments(target)
+	return true
+
+func get_available_fragments() -> int:
+	var count := 0
+	for remaining in _regeneration:
+		if remaining <= 0.0:
+			count += 1
+	return count
+
+func _launch_fragments(target: Node3D) -> void:
+	var launched := 0
+	for i in _shards.size():
+		if _regeneration[i] > 0.0:
+			continue
+		var shard := _shards[i]
+		var fragment := shard.get_child(0).duplicate() as MeshInstance3D
+		add_child(fragment)
+		fragment.top_level = true
+		fragment.global_transform = (shard.get_child(0) as Node3D).global_transform
+		fragment.set_meta(&"selection_ignore", true)
+		_projectiles.append({"mesh": fragment, "target": target, "damage": fragment_damage, "lifetime": 3.0})
+		shard.visible = false
+		_regeneration[i] = maxf(fragment_regen_time, 0.01)
+		launched += 1
+		if launched >= fragments_per_volley:
+			break
+	_flash = 1.0
+
+func _regenerate_fragments(delta: float) -> void:
+	for i in _regeneration.size():
+		if _regeneration[i] <= 0.0:
+			continue
+		_regeneration[i] = maxf(0.0, _regeneration[i] - delta)
+		if _regeneration[i] <= 0.0:
+			_shards[i].visible = true
+
+func _advance_fragments(delta: float) -> void:
+	for i in range(_projectiles.size() - 1, -1, -1):
+		var entry := _projectiles[i]
+		var fragment := entry["mesh"] as MeshInstance3D
+		var target := entry["target"] as Node3D
+		entry["lifetime"] = float(entry["lifetime"]) - delta
+		if float(entry["lifetime"]) <= 0.0 or not is_instance_valid(target) or not Targeting.is_alive(target) or not Targeting.is_hostile(self, target):
+			fragment.queue_free()
+			_projectiles.remove_at(i)
+			continue
+		var destination := Targeting.aim_point(target)
+		var distance := fragment.global_position.distance_to(destination)
+		if distance <= fragment_speed * delta:
+			deal_damage_to(target, float(entry["damage"]))
+			fragment.queue_free()
+			_projectiles.remove_at(i)
+		else:
+			fragment.global_position = fragment.global_position.move_toward(destination, fragment_speed * delta)
+			fragment.rotate_object_local(Vector3.UP, delta * 10.0)
+
+func _on_unit_death() -> void:
+	for entry in _projectiles:
+		var fragment := entry["mesh"] as MeshInstance3D
+		if is_instance_valid(fragment):
+			fragment.queue_free()
+	_projectiles.clear()
 
 func _process(delta: float) -> void:
 	_elapsed += delta

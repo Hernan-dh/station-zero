@@ -116,7 +116,7 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   `allies` group used by the HUD, defenses and waves. Enemies auto-engage hostile units they encounter while
   advancing, then resume their route to the Habitat when the fight is over. The
   Mire Brute adds a heavy melee slam and a toxic vapor ability that pulses area
-  damage against nearby hostile units while its vapor is emitting. The Storm
+  damage against nearby hostile units while its vapor is emitting. The Shard Swarm launches orbiting crystals at distant hostiles; expended fragments regenerate over time. The Storm
   Mantis adds a ranged electrical strike and a chain lightning ability that jumps
   through nearby hostile units and structures. The Sunlance Sentinel is a heavy
   hovering beam unit whose Solar Judgement ability calls down a damaging column
