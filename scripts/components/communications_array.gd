@@ -85,6 +85,7 @@ func _on_grid_power_changed(_available: bool) -> void:
 	_publish_state(true)
 
 func _process(delta: float) -> void:
+	_publish_state()
 	if _sweeping and grid_powered:
 		_bearing = wrapf(_bearing + delta * ComponentStyle.DISH_SWEEP_SPEED, MIN_BEARING, MAX_BEARING)
 		_base.rotation.y = deg_to_rad(_bearing)
@@ -99,7 +100,16 @@ func _publish_state(force := false) -> void:
 		"sweeping": _sweeping,
 		"powered": grid_powered,
 		"intel": intel_level(),
+		"directions": incoming_directions(),
 	}
 	if force or snapshot != _last_state:
 		_last_state = snapshot
 		state_changed.emit()
+
+func incoming_directions() -> String:
+	if not provides_intel():
+		return "OFFLINE"
+	var director := get_tree().get_first_node_in_group("wave_director")
+	if director == null:
+		return "NO SIGNAL"
+	return director.get_attack_directions(director.get_next_wave())

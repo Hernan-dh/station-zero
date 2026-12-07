@@ -36,6 +36,7 @@ func _sync_state() -> void:
 	_status.text = _array.status_text()
 	_intel_label.text = "NETWORK COVERAGE   %d WAVE%s" % [
 		_array.intel_level(), "" if _array.intel_level() == 1 else "S"]
+	_intel_label.text += "\nINCOMING   " + _array.incoming_directions()
 	_bearing_label.text = "BASE BEARING   %03d°" % roundi(fposmod(bearing, 360.0))
 	_elevation_label.text = "DISH ELEVATION   %02d°" % roundi(elevation)
 	bearing_slider.set_value_no_signal(bearing)

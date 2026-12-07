@@ -69,6 +69,10 @@ const PHASE_GAME_OVER := &"game_over"
 @export_range(1.0, 30.0) var reinforcement_delay := 6.0
 var _pending_spawns: Array[Dictionary] = []
 var _wave_elapsed := 0.0
+var _spawn_plans: Dictionary = {}
+var _warnings: Array[Node3D] = []
+var _warning_wave := -1
+var _warning_clock := 0.0
 
 var _wave := 0
 var _phase: StringName = PHASE_PREPARATION
@@ -100,6 +104,7 @@ func _process(delta: float) -> void:
 	if not _started or _game_over:
 		return
 	_sync_references()
+	_update_spawn_warnings(delta)
 	if _habitat_destroyed():
 		_trigger_game_over()
 		return
@@ -197,14 +202,14 @@ func _spawn_wave(wave: int, count: int) -> void:
 	var swarm_count := _swarm_count(wave, count - sentinel_count)
 	var reaver_count := _reaver_count(wave, count - sentinel_count - swarm_count)
 	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count - reaver_count)
-	var start_angle := _rng.randf_range(0.0, TAU)
+	var plan := get_spawn_plan(wave)
 	_pending_spawns.clear()
 	_wave_elapsed = 0.0
 	var pattern := wave_pattern(wave)
 	for index in count:
 		var fronts := 3 if pattern == "MULTI-FRONT" else 1
-		var angle := start_angle + TAU * float(index % fronts) / float(fronts)
-		angle += _rng.randf_range(-0.18, 0.18)
+		var angle: float = plan[index]["angle"]
+
 		var kind := KIND_BRUTE
 		if index < sentinel_count:
 			kind = KIND_SENTINEL
@@ -216,7 +221,7 @@ func _spawn_wave(wave: int, count: int) -> void:
 			kind = KIND_MANTIS
 		var batch := mini(2, index * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
 		_pending_spawns.append({"time": float(batch) * reinforcement_delay,
-			"angle": angle + float(batch) * 0.65, "wave": wave, "kind": kind,
+			"angle": angle, "position": plan[index]["position"], "wave": wave, "kind": kind,
 			"health": health_multiplier, "damage": damage_multiplier, "speed": speed_multiplier})
 	_dispatch_spawns()
 
@@ -229,7 +234,7 @@ func _dispatch_spawns() -> void:
 		if float(entry["time"]) > _wave_elapsed:
 			continue
 		_pending_spawns.remove_at(i)
-		_spawn_enemy(entry["angle"], entry["wave"], entry["kind"], entry["health"], entry["damage"], entry["speed"])
+		_spawn_enemy(entry["angle"], entry["wave"], entry["kind"], entry["health"], entry["damage"], entry["speed"], entry["position"])
 
 
 func wave_enemy_count(wave: int) -> int:
@@ -254,6 +259,7 @@ func get_wave_preview(wave: int) -> Dictionary:
 		"wave": wave,
 		"count": count,
 		"pattern": wave_pattern(wave),
+		"directions": get_attack_directions(wave),
 		"mantises": mantises,
 		"sentinels": sentinels,
 		"swarms": swarms,
@@ -313,7 +319,7 @@ func _speed_multiplier(wave: int) -> float:
 	return minf(1.4, 1.0 + float(maxi(wave, 1) - 1) * speed_growth)
 
 func _spawn_enemy(angle: float, wave: int, kind: StringName,
-		health_multiplier: float, damage_multiplier: float, speed_multiplier: float) -> void:
+		health_multiplier: float, damage_multiplier: float, speed_multiplier: float, spawn_position: Variant = null) -> void:
 	var scene := MireBruteScene
 	var kind_name := "MireBrute"
 	var speed_range := mire_brute_speed
@@ -345,7 +351,7 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	enemy.set("attack_damage", float(enemy.get("attack_damage")) * damage_multiplier)
 
 	add_child(enemy)
-	enemy.global_position = _spawn_point(angle, _counter)
+	enemy.global_position = _spawn_point(angle, _counter) if spawn_position == null else spawn_position
 	_register_enemy(enemy)
 	enemies_changed.emit(get_remaining_enemies(), _wave_total)
 
@@ -457,3 +463,63 @@ func skip_preparation() -> void:
 
 func restart_game() -> void:
 	get_tree().call_deferred("reload_current_scene")
+
+## Cached positions are shared by intel, warnings and the eventual spawns.
+func get_spawn_plan(wave: int) -> Array:
+	if _spawn_plans.has(wave):
+		return _spawn_plans[wave]
+	var random := RandomNumberGenerator.new()
+	random.seed = hash(str(get_path()) + str(wave))
+	var start := random.randf_range(0, TAU)
+	var pattern := wave_pattern(wave)
+	var count := wave_enemy_count(wave)
+	var plan: Array = []
+	for i in count:
+		var fronts := 3 if pattern == "MULTI-FRONT" else 1
+		var batch := mini(2, i * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
+		var angle := start + TAU * float(i % fronts) / fronts + float(batch) * 0.65 + random.randf_range(-0.18, 0.18)
+		plan.append({"angle": angle, "position": _spawn_point(angle, i + 1)})
+	_spawn_plans[wave] = plan
+	return plan
+
+func get_attack_directions(wave: int) -> String:
+	var names := PackedStringArray()
+	for entry in get_spawn_plan(wave):
+		var sector := posmod(roundi(float(entry["angle"]) / (PI / 4.0)), 8)
+		var direction: String = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"][sector]
+		if not names.has(direction):
+			names.append(direction)
+	return "/".join(names)
+
+func _update_spawn_warnings(delta: float) -> void:
+	var online := false
+	for array in get_tree().get_nodes_in_group("communications_arrays"):
+		if array.has_method("provides_intel") and array.provides_intel():
+			online = true
+	var show := online and _phase == PHASE_PREPARATION and not _game_over
+	if not show:
+		for marker in _warnings:
+			marker.queue_free()
+		_warnings.clear()
+		_warning_wave = -1
+		return
+	if _warning_wave != get_next_wave():
+		_warning_wave = get_next_wave()
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(1.0, 0.25, 0.12)
+		for entry in get_spawn_plan(_warning_wave):
+			var marker := MeshInstance3D.new()
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.9
+			ring.outer_radius = 1.1
+			marker.mesh = ring
+			marker.material_override = material
+			marker.set_meta(&"selection_ignore", true)
+			add_child(marker)
+			marker.global_position = entry["position"] + Vector3.UP * 0.25
+			_warnings.append(marker)
+	_warning_clock += delta
+	for marker in _warnings:
+		marker.scale = Vector3.ONE * (1.0 + 0.25 * sin(_warning_clock * 5.0))
+		marker.rotation.y += delta
