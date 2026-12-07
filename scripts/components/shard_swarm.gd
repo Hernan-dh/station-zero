@@ -146,7 +146,7 @@ func _launch_fragments(target: Node3D) -> void:
 		fragment.top_level = true
 		fragment.global_transform = (shard.get_child(0) as Node3D).global_transform
 		fragment.set_meta(&"selection_ignore", true)
-		_projectiles.append({"mesh": fragment, "target": target, "damage": fragment_damage, "lifetime": 3.0})
+		_projectiles.append({"mesh": fragment, "target": weakref(target), "damage": fragment_damage, "lifetime": 3.0})
 		shard.visible = false
 		_regeneration[i] = maxf(fragment_regen_time, 0.01)
 		launched += 1
@@ -166,20 +166,28 @@ func _advance_fragments(delta: float) -> void:
 	for i in range(_projectiles.size() - 1, -1, -1):
 		var entry := _projectiles[i]
 		var fragment := entry["mesh"] as MeshInstance3D
-		var target := entry["target"] as Node3D
+		var target := (entry["target"] as WeakRef).get_ref() as Node3D
 		entry["lifetime"] = float(entry["lifetime"]) - delta
 		if float(entry["lifetime"]) <= 0.0 or not is_instance_valid(target) or not Targeting.is_alive(target) or not Targeting.is_hostile(self, target):
 			fragment.queue_free()
 			_projectiles.remove_at(i)
 			continue
 		var destination := Targeting.aim_point(target)
+		var next := fragment.global_position.move_toward(destination, fragment_speed * delta)
+		var query := PhysicsRayQueryParameters3D.create(fragment.global_position, next, 1)
+		query.exclude = Targeting._sight_exclusions(self, target)
+		query.hit_from_inside = true
+		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+			fragment.queue_free()
+			_projectiles.remove_at(i)
+			continue
 		var distance := fragment.global_position.distance_to(destination)
 		if distance <= fragment_speed * delta:
 			deal_damage_to(target, float(entry["damage"]))
 			fragment.queue_free()
 			_projectiles.remove_at(i)
 		else:
-			fragment.global_position = fragment.global_position.move_toward(destination, fragment_speed * delta)
+			fragment.global_position = next
 			fragment.rotate_object_local(Vector3.UP, delta * 10.0)
 
 func _on_unit_death() -> void:

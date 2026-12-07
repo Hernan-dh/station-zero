@@ -362,6 +362,9 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	enemy.set("travel_speed", _rng.randf_range(speed_range.x, speed_range.y) * speed_multiplier)
 	enemy.set("attack_damage", float(enemy.get("attack_damage")) * damage_multiplier)
 
+	if kind == KIND_SWARM:
+		enemy.set("fragment_damage", float(enemy.get("fragment_damage")) * damage_multiplier)
+
 	add_child(enemy)
 	enemy.global_position = _spawn_point(angle, _counter) if spawn_position == null else spawn_position
 	_register_enemy(enemy)
