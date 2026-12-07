@@ -1,6 +1,16 @@
 extends "res://scripts/components/combat_unit.gd"
 ## A swift spectral predator that tears into nearby defenders.
 
+const AbilityScript = preload("res://scripts/components/unit_ability.gd")
+const StatusScript = preload("res://scripts/components/status_effect.gd")
+const PHASE_ID := &"spectral_phase"
+@export_range(0.1, 30.0) var phase_duration := 3.0
+@export_range(0.1, 60.0) var phase_cooldown := 9.0
+@export_range(0.0, 1.0) var phase_damage_multiplier := 0.35
+var _phase_ability: Resource
+var _phase_effect: Resource
+var _phase_blend := 0.0
+var _phase_materials: Array[Dictionary] = []
 var _legs: Array[Node3D] = []
 var _clock := 0.0
 var _strike := 0.0
@@ -21,6 +31,17 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_body()
+	_phase_effect = StatusScript.new()
+	_phase_effect.set("id", PHASE_ID)
+	_phase_effect.set("duration", phase_duration)
+	_phase_effect.set("damage_taken_multiplier", phase_damage_multiplier)
+	_phase_ability = AbilityScript.new()
+	_phase_ability.set("id", PHASE_ID)
+	_phase_ability.set("display_name", "Spectral Phase")
+	_phase_ability.set("requires_target", false)
+	_phase_ability.set("cooldown", phase_cooldown)
+	_phase_ability.set("self_status_effect", _phase_effect)
+	abilities.append(_phase_ability)
 	attacked.connect(_on_attacked)
 	super._ready()
 
@@ -33,6 +54,7 @@ func _material(color: Color, glow: float) -> StandardMaterial3D:
 	material.emission_enabled = true
 	material.emission = Color(color.r, color.g, color.b)
 	material.emission_energy_multiplier = glow
+	_phase_materials.append({"material": material, "color": color, "glow": glow})
 	return material
 
 func _ellipsoid(parent: Node3D, position: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
@@ -75,11 +97,28 @@ func _build_body() -> void:
 				_limb(leg, foot + Vector3((claw - 1) * 0.12, 0, 0), foot + Vector3((claw - 1) * 0.14, -0.03, -0.24), 0.055, glow)
 	_limb(_model, Vector3(0, 1.4, 0.85), Vector3(0, 1.9, 1.65), 0.17, hide)
 
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if _defeated:
+		return
+	_phase_effect.set("duration", phase_duration)
+	_phase_effect.set("damage_taken_multiplier", phase_damage_multiplier)
+	_phase_ability.set("cooldown", phase_cooldown)
+	if get_combat_target() != null and ability_ready(PHASE_ID):
+		use_ability(PHASE_ID)
+
 func _process(delta: float) -> void:
 	_clock += delta
 	_strike = maxf(0.0, _strike - delta * 4.0)
 	var moving: bool = _navigator != null and bool(_navigator.is_moving())
-	_trail.emitting = moving and not _defeated
+	var phased := has_status_effect(PHASE_ID) and not _defeated
+	_phase_blend = move_toward(_phase_blend, 1.0 if phased else 0.0, delta * 5.0)
+	for entry in _phase_materials:
+		var material := entry["material"] as StandardMaterial3D
+		var base: Color = entry["color"]
+		material.albedo_color = base.lerp(Color(0.55, 0.65, 1.0, 0.18), _phase_blend)
+		material.emission_energy_multiplier = float(entry["glow"]) + _phase_blend * (1.2 + sin(_clock * 12.0) * 0.3)
+	_trail.emitting = (moving or phased) and not _defeated
 	for i in _legs.size():
 		_legs[i].rotation.x = sin(_clock * 9.0 + (PI if i == 0 or i == 3 else 0.0)) * (0.35 if moving else 0.025)
 	_model.position.z = -_strike * 0.22
@@ -89,4 +128,3 @@ func _on_attacked(_target: Node3D, _amount: float) -> void:
 
 func _on_unit_death() -> void:
 	_trail.emitting = false
-
