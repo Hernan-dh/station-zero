@@ -186,7 +186,7 @@ func _start_wave() -> void:
 	enemies_changed.emit(get_remaining_enemies(), _wave_total)
 	var elite := _is_elite_wave(_wave)
 	notice.emit(
-		"WAVE %02d %s Ã¢â‚¬Â¢ %d HOSTILES INBOUND" % [_wave, ("ELITE " if elite else "") + wave_pattern(_wave), _wave_total],
+		"WAVE %02d %s • %d HOSTILES INBOUND" % [_wave, ("ELITE " if elite else "") + wave_pattern(_wave), _wave_total],
 		false)
 
 func _complete_wave() -> void:
@@ -199,7 +199,7 @@ func _complete_wave() -> void:
 	wave_completed.emit(finished, reward)
 	phase_changed.emit(_phase)
 	enemies_changed.emit(0, 0)
-	notice.emit("WAVE %02d CLEARED Ã¢â‚¬Â¢ +%d MATERIALS" % [finished, reward], false)
+	notice.emit("WAVE %02d CLEARED • +%d MATERIALS" % [finished, reward], false)
 
 func _spawn_wave(wave: int, count: int) -> void:
 	var health_multiplier := _health_multiplier(wave)

@@ -39,35 +39,35 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
 
 ## Project layout
 
-- `scenes/` â€” runtime scenes. `outpost.tscn` is the main scene.
-- `scenes/models/` â€” reusable baked model scenes.
-- `resources/` â€” materials, meshes, moon terrain data, environment resources and
+- `scenes/` — runtime scenes. `outpost.tscn` is the main scene.
+- `scenes/models/` — reusable baked model scenes.
+- `resources/` — materials, meshes, moon terrain data, environment resources and
   the baked picking scene. Generated model and scene meshes are compressed
   external `.res` files under `resources/models/meshes/` and `resources/scenes/`.
-- `scripts/components/` â€” state-owning outpost equipment, combat unit, navigation and status scripts.
-- `scripts/ui/` â€” the panels attached to selected equipment.
-- `scripts/tools/` â€” content generators, the model mesh merger, the picking baker
+- `scripts/components/` — state-owning outpost equipment, combat unit, navigation and status scripts.
+- `scripts/ui/` — the panels attached to selected equipment.
+- `scripts/tools/` — content generators, the model mesh merger, the picking baker
   and the read-only content validator.
-- `references/` â€” concept art (ignored by Godot).
-- `tmp/` â€” throwaway probes and renders (never committed).
+- `references/` — concept art (ignored by Godot).
+- `tmp/` — throwaway probes and renders (never committed).
 
 ### Shared modules
 
-- `scripts/world_layout.gd` â€” shared outpost, battlefield extent and
+- `scripts/world_layout.gd` — shared outpost, battlefield extent and
   perimeter-spawn layout used by the terrain generators. Equipment placement is
   discovered from the selection metadata in the saved main scene, which remains
   the single source of truth for object transforms; lanes are spawn positions
   around the perimeter, not roads.
-- `scripts/terrain_style.gd` â€” terrain seeds, clearing/obstacle tuning, terrain
+- `scripts/terrain_style.gd` — terrain seeds, clearing/obstacle tuning, terrain
   colours, material settings and decoration counts used by the generators.
-- `scripts/economy.gd` â€” construction materials and the outpost power grid.
+- `scripts/economy.gd` — construction materials and the outpost power grid.
   Solar arrays generate energy, powered equipment draws it, and a buffer covers
   a temporary shortfall. Once the buffer is empty, lower-priority loads are shed
   and the buffer is not recharged until the grid can sustain the load again, so
   allocation cannot oscillate between all-on and shedding. The HUD shows
   materials, stored energy, grid output and draw. Starting materials are
   deliberately generous enough to establish an initial defensive perimeter.
-- `scripts/build_manager.gd` â€” runtime construction orchestration: mode state,
+- `scripts/build_manager.gd` — runtime construction orchestration: mode state,
   input, economy integration, demolition and UI signals. The blueprint catalog
   lives in `scripts/build_catalog.gd`, oriented-footprint validation and
   placement collision in `scripts/build_placement.gd`, and the translucent
@@ -78,7 +78,7 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   removes a constructed structure for a partial material refund.
   `scripts/ui/build_menu.gd` and `scripts/ui/economy_hud.gd` provide the
   construction panel and resource indicators.
-- `scripts/components/battlefield_director.gd` â€” wave-based survival loop. A
+- `scripts/components/battlefield_director.gd` — wave-based survival loop. A
   preparation phase counts down between waves, then a progressively stronger
   composition of Mire Brutes, Storm Mantises, Shard Swarms, Phantom Reavers and Sunlance Sentinels spawns at
   dynamic points around the perimeter. Shard Swarms and Phantom Reavers join from wave three as fast flying and ground attackers; Sentinels join later waves as the heavy
@@ -88,7 +88,7 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   starts the next preparation phase. Losing the Habitat ends the run and the HUD
   offers a restart. `scripts/ui/survival_hud.gd` shows Habitat integrity, the
   current wave, remaining hostiles and the next-wave countdown.
-- `scripts/components/battlefield_navigation.gd` â€” runtime navigation facade
+- `scripts/components/battlefield_navigation.gd` — runtime navigation facade
   used by enemy locomotion and construction. Terrain sampling lives in
   `navigation_terrain.gd`, obstacle occupancy and connected-component/routing
   logic in `navigation_graph.gd`, and shared visible-bounds/collision helpers in
@@ -102,11 +102,11 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   `defenses` groups so they are included; scene roots that must be ignored use
   the `navigation_ignore` group instead of a hardcoded name list.
 - `scripts/components/structure_health.gd` and
-  `scripts/components/damageable_structure.gd` â€” reusable health, damage and
+  `scripts/components/damageable_structure.gd` — reusable health, damage and
   destruction for buildings, fortifications and the Habitat. Destroyed
   structures leave the navigation grid immediately so enemies resume advancing.
   The equipment components inherit the same damage contract.
-- `scripts/components/combat_unit.gd` â€” the reusable unit base for ground and
+- `scripts/components/combat_unit.gd` — the reusable unit base for ground and
   flying actors of any faction. It owns health and death, faction groups, target
   acquisition, basic attack execution, ability cooldowns, status effects and the
   shared animation state machine. `mire_brute.gd`, `storm_mantis.gd`,
@@ -122,7 +122,7 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   hovering beam unit whose Solar Judgement ability calls down a damaging column
   of light on a cluster of hostiles. Attack cooldowns, range, faction checks and
   line of sight live in the shared base.
-- `scripts/components/enemy_navigator.gd` â€” reusable ground and flight locomotion
+- `scripts/components/enemy_navigator.gd` — reusable ground and flight locomotion
   for units that use the battlefield grid. Actors keep their own speed; the
   navigator handles path following, terrain height, flight clearance, turning and
   local separation. Its `forward_axis` export says which local direction the
@@ -130,14 +130,14 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   than moving backwards. Combat logic is deliberately absent: the unit controller
   chooses a target, and the navigator only closes to the attack range when asked.
   Attack cooldowns and damage never run in the navigator.
-- `scripts/components/unit_animation.gd` â€” the common Idle, Movement, Attack and
+- `scripts/components/unit_animation.gd` — the common Idle, Movement, Attack and
   Death state machine. It discovers `Idle`, movement clips (`Walk`, `Run`,
   `Lumber`, `Flight` and similar), `Attack` and `Death`, falls back gracefully
   when a clip is absent, and emits the attack impact event that synchronises
   damage with the animation's impact frame. Interrupted attacks are cancelled
   before their impact, so stuns and deaths never deal queued damage.
 - `scripts/components/status_effect.gd` and
-  `scripts/components/unit_ability.gd` â€” data-driven status effects (damage over
+  `scripts/components/unit_ability.gd` — data-driven status effects (damage over
   time, movement and cooldown modifiers, stun, stacking) and reusable special
   abilities with range, target validation, area damage, healing and cooldowns.
   `scripts/components/combat_faction.gd` and
@@ -146,19 +146,19 @@ These bindings live in the project input map (`camera_reset`, `camera_auto_orbit
   common damage delivery used by units, abilities, turrets and support
   structures. Damageable buildings carry a station faction, so enemy targeting
   can consider them alongside allied and enemy units.
-- `scripts/component_style.gd` â€” shared runtime visual tuning for the equipment
+- `scripts/component_style.gd` — shared runtime visual tuning for the equipment
   components.
-- `scripts/component_setup.gd` â€” shared per-instance material duplication for
+- `scripts/component_setup.gd` — shared per-instance material duplication for
   equipment models.
-- `scripts/model_style.gd` â€” shared seeds, palettes and placement tuning for the
+- `scripts/model_style.gd` — shared seeds, palettes and placement tuning for the
   baked equipment and entrance models.
-- `scripts/interface_style.gd` â€” UI colours, font sizes, panel sizes, offsets and
+- `scripts/interface_style.gd` — UI colours, font sizes, panel sizes, offsets and
   shared panel/button/slider/progress setup, including the construction preview
   palette. The selection and control panels share the same width. The outpost
   interface binds equipment panels through one type registry instead of
   per-building wiring, and blueprint readouts are generated from their numeric
   cost/power/storage fields so text cannot drift from balance data.
-- `scripts/metadata.gd` â€” the selection/content metadata contract (`display_name`,
+- `scripts/metadata.gd` — the selection/content metadata contract (`display_name`,
   `selection_ignore`, `attachment_path`, `occupied`, `entrance`, etc.) plus a
   validation pass that reports malformed metadata instead of silently hiding it.
 
