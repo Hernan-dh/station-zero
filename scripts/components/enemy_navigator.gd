@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	if not needs_route and _repath_timer <= 0.0:
 		var target := get_attack_target()
 		if target != null:
-			needs_route = _distance_to_target(target) > _attack_range()
+			needs_route = not _can_engage(target)
 		else:
 			needs_route = true
 	if needs_route:
@@ -140,6 +140,11 @@ func _physics_process(delta: float) -> void:
 		_apply_separation(delta)
 		return
 	if _state != State.MOVING or _path.is_empty():
+		return
+	var combat_target := get_attack_target()
+	if combat_target != null and _can_engage(combat_target):
+		_path.clear()
+		_set_state(State.ATTACKING)
 		return
 	_follow_path(delta)
 	_apply_separation(delta)
@@ -158,7 +163,7 @@ func _request_route() -> void:
 		_objective_target = null
 		_path = _path_to_focus(focus)
 		_path_index = 0
-		if _distance_to_target(focus) <= _attack_range():
+		if _can_engage(focus):
 			_path.clear()
 			_set_state(State.ATTACKING)
 		elif _path.is_empty():
@@ -172,26 +177,50 @@ func _request_route() -> void:
 	_objective_target = route.get("attack_target") as Node3D
 	_path = route.get("path", PackedVector3Array())
 	_path_index = 0
-	if _objective_target != null and _distance_to_target(_objective_target) <= _attack_range():
+	if _objective_target != null and _can_engage(_objective_target):
 		_path.clear()
 		_set_state(State.ATTACKING)
 		return
+	if _objective_target != null and _distance_to_target(_objective_target) <= _attack_range() and not _can_engage(_objective_target):
+		_path = _path_to_focus(_objective_target)
 	if _path.is_empty():
-		_set_state(State.ATTACKING if _objective_target != null else State.BLOCKED)
+		_set_state(State.BLOCKED)
 		return
 	_set_state(State.MOVING)
 
 func _path_to_focus(target: Node3D) -> PackedVector3Array:
 	var point := TargetQuery.aim_point(target)
 	var from := _actor.global_position
-	var flat := Vector3(point.x - from.x, 0.0, point.z - from.z)
-	var distance := flat.length()
-	var stop := maxf(_attack_range() * 0.9, waypoint_distance)
-	if distance <= stop or distance < 0.001:
-		return PackedVector3Array()
-	var approach := point - flat / distance * stop
-	approach.y = from.y
-	return PackedVector3Array([approach])
+	var base_angle := atan2(from.z - point.z, from.x - point.x)
+	var best := PackedVector3Array()
+	var best_length := INF
+	# Sample attack positions around the target, then use the shared obstacle
+	# graph to reach them. A visible position can be on the far side of a wall.
+	for i in 12:
+		var angle := base_angle + TAU * float(i) / 12.0
+		var candidate := point + Vector3(cos(angle), 0, sin(angle)) * maxf(_attack_range() * 0.75, 0.5)
+		candidate.y = _navigation.height_at(candidate) + (hover_height if flying else ground_offset)
+		var eye := candidate + Vector3.UP * float(_actor.get("aim_height"))
+		if _requires_sight() and not TargetQuery.has_line_of_sight(_actor, target, eye):
+			continue
+		var path: PackedVector3Array = _navigation.path_to_point(from, candidate, flying)
+		if path.is_empty():
+			continue
+		var length := 0.0
+		var previous := from
+		for waypoint in path:
+			length += previous.distance_to(waypoint)
+			previous = waypoint
+		if length < best_length:
+			best_length = length
+			best = path
+	return best
+
+func _requires_sight() -> bool:
+	return "requires_line_of_sight" in _actor and bool(_actor.get("requires_line_of_sight"))
+
+func _can_engage(target: Node3D) -> bool:
+	return _distance_to_target(target) <= _attack_range() and (not _requires_sight() or TargetQuery.has_line_of_sight(_actor, target))
 
 func _follow_path(delta: float) -> void:
 	var remaining := delta
@@ -217,8 +246,9 @@ func _follow_path(delta: float) -> void:
 			elif _navigation.is_walkable_at(z_only):
 				next = z_only
 			else:
-				_path_index += 1
-				continue
+				_path.clear()
+				_set_state(State.BLOCKED)
+				return
 		_face(direction)
 		if flying:
 			next.y = _navigation.flight_height(next, hover_height + sin(_bob_time) * bob_amplitude, _actor_rids())
@@ -244,10 +274,12 @@ func _update_engagement(delta: float) -> void:
 	if flat.length_squared() > 0.0001:
 		_face(flat.normalized())
 	var distance := _distance_to_target(target)
-	if distance > _attack_range():
+	if not _can_engage(target):
 		# The target may have moved or a rebuild may have opened a route; ask
 		# again, but never apply damage from outside the unit's attack range.
-		_request_route()
+		if _repath_timer <= 0.0:
+			_request_route()
+			_repath_timer = repath_interval
 		return
 	if flying:
 		_actor.global_position.y = lerpf(_actor.global_position.y,

@@ -260,3 +260,10 @@ func _empty_route(blocker: Node) -> Dictionary:
 
 static func flat_distance(a: Vector3, b: Vector3) -> float:
 	return Geometry.flat_distance(a, b)
+
+func path_to_point(from: Vector3, destination: Vector3, flying: bool) -> PackedVector3Array:
+	if not _initialized:
+		return PackedVector3Array()
+	if flying:
+		return PackedVector3Array([destination])
+	return _graph.path_to_point(from, destination)

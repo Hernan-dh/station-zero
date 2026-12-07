@@ -492,7 +492,7 @@ func _update_combat() -> void:
 	try_attack(target)
 
 func _select_combat_target() -> Node3D:
-	var unit_target := Targeting.nearest_hostile(self, get_aim_position(), _engagement_distance(), false, requires_line_of_sight)
+	var unit_target := Targeting.nearest_hostile(self, get_aim_position(), _engagement_distance(), false, false)
 	if unit_target != null:
 		return unit_target
 	if _navigator == null or not _navigator.has_method("get_objective_target"):

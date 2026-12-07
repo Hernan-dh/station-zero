@@ -426,3 +426,16 @@ func _mark_obstacle(cell: Vector2i, blocker: Node) -> void:
 
 func _valid_habitat(habitat) -> bool:
 	return habitat != null and is_instance_valid(habitat) and habitat.is_inside_tree()
+
+## Routes to a combat position without crossing disconnected regions.
+func path_to_point(from: Vector3, destination: Vector3) -> PackedVector3Array:
+	var start := nearest_walkable(_terrain.world_to_cell(from), 3)
+	var goal := _terrain.world_to_cell(destination)
+	if start.x < 0 or not is_walkable(goal):
+		return PackedVector3Array()
+	if component[_terrain.index(start)] != component[_terrain.index(goal)]:
+		return PackedVector3Array()
+	var cells := astar.get_id_path(start, goal)
+	if cells.is_empty():
+		return PackedVector3Array()
+	return cells_to_points(cells, from)
