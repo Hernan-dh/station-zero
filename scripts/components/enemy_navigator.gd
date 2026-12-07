@@ -38,6 +38,13 @@ const IDLE := &"idle"
 @export_range(0.0, 6.0) var separation_radius := 1.5
 @export_range(0.0, 8.0) var separation_speed := 2.2
 
+@export_range(1.0, 60.0) var pursuit_timeout := 12.0
+@export_range(1.0, 30.0) var unreachable_retry_delay := 6.0
+var _rejected_targets: Dictionary = {}
+var _pursuit_time := 0.0
+var _route_target_position := Vector3.INF
+var _failed_routes := 0
+
 var _actor: Node3D
 var _navigation: Node
 var _state: State = State.IDLE
@@ -101,7 +108,10 @@ func get_attack_target() -> Node3D:
 func set_focus_target(target: Node3D) -> void:
 	if _focus_target == target:
 		return
-	_focus_target = target if _is_target_available(target) else null
+	_focus_target = target if _is_target_available(target) and can_pursue(target) else null
+	_pursuit_time = 0.0
+	_failed_routes = 0
+	_route_target_position = Vector3.INF
 	_path.clear()
 	_path_index = 0
 	_repath_timer = 0.0
@@ -120,13 +130,22 @@ func _physics_process(delta: float) -> void:
 	if _navigation == null or not _navigation.is_initialized():
 		return
 
+	for id in _rejected_targets.keys():
+		_rejected_targets[id] = float(_rejected_targets[id]) - delta
+		if float(_rejected_targets[id]) <= 0.0:
+			_rejected_targets.erase(id)
+	var focus := get_focus_target()
+	if focus != null and _move_speed() > 0.0:
+		_pursuit_time = 0.0 if _can_engage(focus) else _pursuit_time + delta
+		if _pursuit_time >= pursuit_timeout:
+			_abandon_focus()
 	_bob_time += delta * bob_speed
 	var version: int = _navigation.get_version()
 	var needs_route := version != _nav_version or _route_invalid()
 	if not needs_route and _repath_timer <= 0.0:
 		var target := get_attack_target()
 		if target != null:
-			needs_route = not _can_engage(target)
+			needs_route = not _can_engage(target) and (_state != State.MOVING or TargetQuery.aim_point(target).distance_squared_to(_route_target_position) > 0.75 * 0.75)
 		else:
 			needs_route = true
 	if needs_route:
@@ -160,15 +179,25 @@ func _request_route() -> void:
 	var focus := get_focus_target()
 	if focus != null:
 		_focus_target = focus
-		_objective_target = null
+		_route_target_position = TargetQuery.aim_point(focus)
+		if _can_engage(focus):
+			_path.clear()
+			_set_state(State.ATTACKING)
+			return
 		_path = _path_to_focus(focus)
 		_path_index = 0
 		if _can_engage(focus):
 			_path.clear()
 			_set_state(State.ATTACKING)
 		elif _path.is_empty():
+			_failed_routes += 1
+			if _failed_routes >= 2:
+				_abandon_focus()
+				_request_route()
+				return
 			_set_state(State.BLOCKED)
 		else:
+			_failed_routes = 0
 			_set_state(State.MOVING)
 		return
 
@@ -193,7 +222,6 @@ func _path_to_focus(target: Node3D) -> PackedVector3Array:
 	var from := _actor.global_position
 	var base_angle := atan2(from.z - point.z, from.x - point.x)
 	var best := PackedVector3Array()
-	var best_length := INF
 	# Sample attack positions around the target, then use the shared obstacle
 	# graph to reach them. A visible position can be on the far side of a wall.
 	for i in 12:
@@ -206,14 +234,7 @@ func _path_to_focus(target: Node3D) -> PackedVector3Array:
 		var path: PackedVector3Array = _navigation.path_to_point(from, candidate, flying)
 		if path.is_empty():
 			continue
-		var length := 0.0
-		var previous := from
-		for waypoint in path:
-			length += previous.distance_to(waypoint)
-			previous = waypoint
-		if length < best_length:
-			best_length = length
-			best = path
+		return path
 	return best
 
 func _requires_sight() -> bool:
@@ -406,3 +427,12 @@ func _set_state(next: State) -> void:
 		return
 	_state = next
 	state_changed.emit(get_state_name())
+
+## Combat skips failed targets until a short retry window expires.
+func can_pursue(target: Node3D) -> bool:
+	return is_instance_valid(target) and not _rejected_targets.has(target.get_instance_id())
+
+func _abandon_focus() -> void:
+	if is_instance_valid(_focus_target):
+		_rejected_targets[_focus_target.get_instance_id()] = unreachable_retry_delay
+	set_focus_target(null)
