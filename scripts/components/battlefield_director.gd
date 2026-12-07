@@ -72,6 +72,7 @@ var _wave_elapsed := 0.0
 var _spawn_plans: Dictionary = {}
 var _warnings: Array[Node3D] = []
 var _warning_wave := -1
+var _warning_signature := ""
 var _warning_clock := 0.0
 
 var _wave := 0
@@ -169,6 +170,12 @@ func _habitat_destroyed() -> bool:
 	return _habitat.has_method("get_health") and float(_habitat.get_health()) <= 0.0
 
 func _start_wave() -> void:
+	if not _navigation_ready():
+		return
+	var next_plan := get_spawn_plan(get_next_wave())
+	for entry in next_plan:
+		if entry["position"] == null:
+			return
 	_wave += 1
 	_phase = PHASE_COMBAT
 	_phase_timer = 0.0
@@ -221,7 +228,7 @@ func _spawn_wave(wave: int, count: int) -> void:
 			kind = KIND_MANTIS
 		var batch := mini(2, index * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
 		_pending_spawns.append({"time": float(batch) * reinforcement_delay,
-			"angle": angle, "position": plan[index]["position"], "wave": wave, "kind": kind,
+			"angle": angle, "spawn": plan[index], "wave": wave, "kind": kind,
 			"health": health_multiplier, "damage": damage_multiplier, "speed": speed_multiplier})
 	_dispatch_spawns()
 
@@ -229,12 +236,17 @@ func wave_pattern(wave: int) -> String:
 	return ["CONCENTRATED", "MULTI-FRONT", "REINFORCEMENTS"][posmod(wave - 1, 3)]
 
 func _dispatch_spawns() -> void:
+	if not _navigation_ready():
+		return
 	for i in range(_pending_spawns.size() - 1, -1, -1):
 		var entry := _pending_spawns[i]
 		if float(entry["time"]) > _wave_elapsed:
 			continue
+		_validate_spawn(entry["spawn"])
+		if entry["spawn"]["position"] == null:
+			continue
 		_pending_spawns.remove_at(i)
-		_spawn_enemy(entry["angle"], entry["wave"], entry["kind"], entry["health"], entry["damage"], entry["speed"], entry["position"])
+		_spawn_enemy(entry["angle"], entry["wave"], entry["kind"], entry["health"], entry["damage"], entry["speed"], entry["spawn"]["position"])
 
 
 func wave_enemy_count(wave: int) -> int:
@@ -466,7 +478,11 @@ func restart_game() -> void:
 
 ## Cached positions are shared by intel, warnings and the eventual spawns.
 func get_spawn_plan(wave: int) -> Array:
+	if not _navigation_ready():
+		return []
 	if _spawn_plans.has(wave):
+		for entry in _spawn_plans[wave]:
+			_validate_spawn(entry)
 		return _spawn_plans[wave]
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(str(get_path()) + str(wave))
@@ -478,37 +494,50 @@ func get_spawn_plan(wave: int) -> Array:
 		var fronts := 3 if pattern == "MULTI-FRONT" else 1
 		var batch := mini(2, i * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
 		var angle := start + TAU * float(i % fronts) / fronts + float(batch) * 0.65 + random.randf_range(-0.18, 0.18)
-		plan.append({"angle": angle, "position": _spawn_point(angle, i + 1)})
+		var entry := {"angle": angle, "position": null}
+		_validate_spawn(entry)
+		plan.append(entry)
 	_spawn_plans[wave] = plan
 	return plan
 
 func get_attack_directions(wave: int) -> String:
 	var names := PackedStringArray()
 	for entry in get_spawn_plan(wave):
-		var sector := posmod(roundi(float(entry["angle"]) / (PI / 4.0)), 8)
+		if entry["position"] == null:
+			continue
+		var point: Vector3 = entry["position"]
+		var sector := posmod(roundi(atan2(point.z, point.x) / (PI / 4.0)), 8)
 		var direction: String = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"][sector]
 		if not names.has(direction):
 			names.append(direction)
-	return "/".join(names)
+	return "/".join(names) if not names.is_empty() else "AWAITING VALID SPAWNS"
 
 func _update_spawn_warnings(delta: float) -> void:
 	var online := false
 	for array in get_tree().get_nodes_in_group("communications_arrays"):
 		if array.has_method("provides_intel") and array.provides_intel():
 			online = true
-	var show := online and _phase == PHASE_PREPARATION and not _game_over
+	var plan := get_spawn_plan(get_next_wave())
+	var signature := str(plan)
+	var show := _navigation_ready() and online and _phase == PHASE_PREPARATION and not _game_over
 	if not show:
 		for marker in _warnings:
 			marker.queue_free()
 		_warnings.clear()
 		_warning_wave = -1
 		return
-	if _warning_wave != get_next_wave():
+	if _warning_wave != get_next_wave() or signature != _warning_signature:
+		for marker in _warnings:
+			marker.queue_free()
+		_warnings.clear()
+		_warning_signature = signature
 		_warning_wave = get_next_wave()
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.albedo_color = Color(1.0, 0.25, 0.12)
-		for entry in get_spawn_plan(_warning_wave):
+		for entry in plan:
+			if entry["position"] == null:
+				continue
 			var marker := MeshInstance3D.new()
 			var ring := TorusMesh.new()
 			ring.inner_radius = 0.9
@@ -523,3 +552,26 @@ func _update_spawn_warnings(delta: float) -> void:
 	for marker in _warnings:
 		marker.scale = Vector3.ONE * (1.0 + 0.25 * sin(_warning_clock * 5.0))
 		marker.rotation.y += delta
+
+func _navigation_ready() -> bool:
+	return is_instance_valid(_navigation) and _navigation.is_initialized()
+
+func _validate_spawn(entry: Dictionary) -> void:
+	var current: Variant = entry["position"]
+	if current != null and _navigation.is_walkable_at(current):
+		current.y = float(_navigation.height_at(current))
+		entry["position"] = current
+		return
+	entry["position"] = null
+	# Search the intended sector deterministically; never accept the final
+	# failed probe or cache a fallback before the navigation grid exists.
+	for step in 17:
+		var offset := 0.04 * float((step + 1) / 2) * (-1.0 if step % 2 else 1.0)
+		var angle := float(entry["angle"]) + offset
+		for radius_scale in [0.97, 0.94, 0.90]:
+			var point := Vector3(cos(angle), 0, sin(angle)) * spawn_radius * float(radius_scale)
+			if _navigation.is_walkable_at(point):
+				point.y = float(_navigation.height_at(point))
+				if is_finite(point.y):
+					entry["position"] = point
+					return
