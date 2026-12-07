@@ -84,22 +84,35 @@ func evaluate(footprint: Dictionary, world_position: Vector3, yaw: float, use_ca
 	var space := _manager.get_world_3d().direct_space_state
 	if space == null:
 		return {"valid": false, "reason": "PHYSICS UNAVAILABLE", "ground": ground, "yaw": yaw}
-	var body_height := clampf(float(footprint.bounds.size.y), 0.8, 8.0)
+	var body_height := maxf(float(footprint.bounds.size.y), 0.8)
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(half.x * 2.0, body_height, half.y * 2.0)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.collision_mask = OBSTACLE_LAYER
 	query.collide_with_areas = false
-	query.exclude = unit_rids(use_cache)
 	var offset := basis * Vector3(center.x, 0.0, center.y)
-	var query_center := world_position + offset + Vector3.UP * (ground + body_height * 0.5 + 0.05)
+	var query_center := Vector3(world_position.x + offset.x, ground + body_height * 0.5, world_position.z + offset.z)
 	query.transform = Transform3D(basis, query_center)
 	var hits := space.intersect_shape(query, 32)
 	if not hits.is_empty():
 		var blocker := _blocking_name(hits)
 		var reason := "BLOCKED BY OBSTACLE" if blocker.is_empty() else "BLOCKED BY %s" % blocker.to_upper()
 		return {"valid": false, "reason": reason, "ground": ground, "yaw": yaw}
+	# Units may have no physics body; their occupied footprint still blocks
+	# construction. Also cover structures whose picking shapes are sparse.
+	for group in [&"combat_units", &"enemies", &"allies", &"damageable_structures"]:
+		for node in _manager.get_tree().get_nodes_in_group(group):
+			if not node is Node3D or node.is_queued_for_deletion():
+				continue
+			if node.has_method("is_alive") and not node.is_alive():
+				continue
+			var occupied := Geometry.node_aabb(node)
+			if occupied.size.length_squared() < 0.001:
+				occupied = AABB(node.global_position - Vector3(0.4, 0, 0.4), Vector3(0.8, 1, 0.8))
+			var local_box := Transform3D(basis, Vector3(world_position.x, 0, world_position.z)).affine_inverse() * occupied
+			if local_box.position.x < center.x + half.x and local_box.end.x > center.x - half.x and local_box.position.z < center.y + half.y and local_box.end.z > center.y - half.y:
+				return {"valid": false, "reason": "FOOTPRINT OCCUPIED", "ground": ground, "yaw": yaw}
 	return {"valid": true, "reason": "", "ground": ground, "yaw": yaw}
 
 static func add_collider(structure: Node3D, box: AABB, footprint: Dictionary) -> void:
