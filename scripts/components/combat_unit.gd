@@ -495,6 +495,8 @@ func _select_combat_target() -> Node3D:
 	var unit_target: Node3D
 	var best := _engagement_distance() * _engagement_distance()
 	for candidate in Targeting.hostile_candidates(self):
+		if candidate.has_method("has_status_effect") and candidate.has_status_effect(&"borrowed_shade"):
+			continue
 		if _navigator != null and _navigator.has_method("can_pursue") and not _navigator.can_pursue(candidate):
 			continue
 		var distance := get_aim_position().distance_squared_to(Targeting.aim_point(candidate))

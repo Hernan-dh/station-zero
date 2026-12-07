@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://scripts/components/gloam_skater.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/components/enemy_navigator.gd" id="2"]
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(4.8, 0.6, 2.4)
+[node name="GloamSkater" type="Node3D" groups=["enemies", "enemy_models"]]
+script = ExtResource("1")
+metadata/display_name = "Gloam Skater"
+[node name="Model" type="Node3D" parent="."]
+[node name="Navigator" type="Node" parent="."]
+script = ExtResource("2")
+flying = true
+hover_height = 3.0
+bob_amplitude = 0.15
+bob_speed = 1.5
+[node name="SelectionBody" type="StaticBody3D" parent="."]
+collision_mask = 0
+[node name="Shape" type="CollisionShape3D" parent="SelectionBody"]
+shape = SubResource("Shape")

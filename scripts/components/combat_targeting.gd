@@ -102,6 +102,8 @@ static func nearest_hostile(source: Node3D, origin: Vector3, max_distance := INF
 	var nearest: Node3D
 	var best := max_distance * max_distance
 	for candidate in hostile_candidates(source, include_structures):
+		if candidate.has_method("has_status_effect") and candidate.has_status_effect(&"borrowed_shade"):
+			continue
 		var distance := origin.distance_squared_to(aim_point(candidate))
 		if distance > best:
 			continue
