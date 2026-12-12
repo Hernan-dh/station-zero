@@ -606,3 +606,16 @@ func _validate_spawn(entry: Dictionary) -> void:
 				if is_finite(point.y):
 					entry["position"] = point
 					return
+
+	# A blocked approach must not stall the whole wave when another edge is
+	# usable. Prefer the original sector above, then sweep the full perimeter.
+	for step in range(1, 257):
+		var angle := float(entry["angle"]) + TAU * float(step) / 256.0
+		for radius_scale in [0.97, 0.94, 0.90]:
+			var point := Vector3(cos(angle), 0, sin(angle)) * spawn_radius * float(radius_scale)
+			if not _navigation.is_walkable_at(point):
+				continue
+			point.y = float(_navigation.height_at(point))
+			if is_finite(point.y):
+				entry["position"] = point
+				return
