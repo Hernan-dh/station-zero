@@ -226,3 +226,11 @@ static func _sight_exclusions(source: Node3D, target: Node3D) -> Array[RID]:
 			if node is Node3D:
 				Geometry.collect_collision_rids(node, excluded, seen)
 	return excluded
+
+static func covered_by_shadow(unit: Node3D) -> bool:
+	if not is_instance_valid(unit) or not unit.is_inside_tree():
+		return false
+	for skater in unit.get_tree().get_nodes_in_group("gloam_skaters"):
+		if is_instance_valid(skater) and not skater.is_queued_for_deletion() and skater.covers_unit(unit):
+			return true
+	return false

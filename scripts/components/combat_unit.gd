@@ -289,6 +289,8 @@ func _clear_status_effects() -> void:
 
 func has_status_effect(id_or_effect: Variant) -> bool:
 	var id := _status_id(id_or_effect)
+	if id == &"borrowed_shade":
+		return Targeting.covered_by_shadow(self)
 	return id != &"" and _status_effects.has(id)
 
 func get_status_effect(id: StringName) -> Resource:

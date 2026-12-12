@@ -1,12 +1,9 @@
 extends "res://scripts/components/combat_unit.gd"
 ## A hovering manta whose moving shadow conceals nearby friendly units.
-const Status = preload("res://scripts/components/status_effect.gd")
 const SHADE := &"borrowed_shade"
 @export var shade_radius := 4.0
 var _wings: Array[Node3D] = []
 var _clock := 0.0
-var _shade_timer := 0.0
-var _effect: Resource
 var _field: MeshInstance3D
 
 func _init() -> void:
@@ -32,9 +29,7 @@ func _material(color: Color) -> StandardMaterial3D:
 	return material
 
 func _ready() -> void:
-	_effect = Status.new()
-	_effect.set("id", SHADE)
-	_effect.set("duration", 0.6)
+	add_to_group("gloam_skaters")
 	var violet := _material(Color(0.34, 0.04, 0.7))
 	var cyan := _material(Color(0.1, 0.85, 0.85))
 	var body := MeshInstance3D.new()
@@ -77,20 +72,17 @@ func _ready() -> void:
 	add_child(_field)
 	super._ready()
 
-func _physics_process(delta: float) -> void:
-	super._physics_process(delta)
-	if _defeated:
-		return
-	_shade_timer -= delta
-	if _shade_timer <= 0.0:
-		_shade_timer = 0.25
-		if not is_stunned():
-			for unit in get_tree().get_nodes_in_group("combat_units"):
-				if unit == self or not Targeting.is_alive(unit) or Targeting.faction_of(unit) != faction:
-					continue
-				var offset: Vector3 = unit.global_position - global_position
-				if Vector2(offset.x, offset.z).length() <= shade_radius and unit.global_position.y <= global_position.y:
-					unit.add_status_effect(_effect, self)
+## Coverage is queried at target acquisition time, so there is no lingering
+## status timer and no shared effect for overlapping Skaters to overwrite.
+func covers_unit(unit: Node3D) -> bool:
+	if _defeated or is_stunned() or unit == self or not Targeting.is_alive(unit):
+		return false
+	if "flying" in unit and bool(unit.get("flying")):
+		return false
+	if not Faction.are_friendly(faction, Targeting.faction_of(unit)):
+		return false
+	var offset := unit.global_position - global_position
+	return Vector2(offset.x, offset.z).length() <= shade_radius and offset.y <= 0.0
 
 func _process(delta: float) -> void:
 	_clock += delta
