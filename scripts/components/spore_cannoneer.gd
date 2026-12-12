@@ -1,5 +1,7 @@
 extends "res://scripts/components/combat_unit.gd"
 ## Slow fungal artillery: armored crawler with a luminous spore canopy.
+const BODY_SPHERE = preload("res://resources/meshes/cannoneer_sphere.tres")
+
 var _legs: Array[Node3D] = []
 var _clock := 0.0
 var _recoil := 0.0
@@ -34,10 +36,7 @@ func _material(color: Color, glow: float) -> StandardMaterial3D:
 
 func _ellipsoid(parent: Node3D, position: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
-	var shape := SphereMesh.new()
-	shape.radius = 0.5
-	shape.height = 1.0
-	part.mesh = shape
+	part.mesh = BODY_SPHERE
 	part.position = position
 	part.scale = size
 	part.material_override = material
