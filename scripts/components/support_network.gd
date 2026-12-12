@@ -5,6 +5,8 @@ extends RefCounted
 ## and Aether Relays shorten the cooldowns of structures inside their field.
 ## Components ask these helpers instead of reaching across the scene tree.
 
+const Faction = preload("res://scripts/components/combat_faction.gd")
+
 const SHIELD_GROUP := &"shield_generators"
 const RELAY_GROUP := &"aether_relays"
 
@@ -21,7 +23,7 @@ static func absorb_damage(tree: SceneTree, receiver: Node, amount: float, world_
 			continue
 		if not generator.has_method("absorb_damage") or not generator.has_method("protects_point"):
 			continue
-		if not bool(generator.call("protects_point", world_position)):
+		if not shield_eligible(generator, receiver) or not bool(generator.call("protects_point", world_position)):
 			continue
 		remaining = float(generator.call("absorb_damage", remaining, world_position))
 	return maxf(0.0, remaining)
@@ -49,3 +51,17 @@ static func relay_count(tree: SceneTree, world_position: Vector3) -> int:
 		if bool(relay.call("covers_point", world_position)):
 			count += 1
 	return count
+
+## Shared by hit absorption and the shield panel's protected count.
+static func shield_eligible(generator: Node, receiver: Node) -> bool:
+	if not is_instance_valid(generator) or not is_instance_valid(receiver) or generator == receiver:
+		return false
+	var health := receiver
+	if not health.has_method("get_faction"):
+		for child in receiver.get_children():
+			if child.has_method("get_faction") and child.has_method("is_alive"):
+				health = child
+				break
+	if not health.has_method("get_faction") or not health.has_method("is_alive"):
+		return false
+	return bool(health.is_alive()) and bool(generator.is_alive()) and Faction.are_friendly(generator.get_faction(), health.get_faction())

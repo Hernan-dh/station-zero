@@ -80,7 +80,7 @@ func protected_structure_count() -> int:
 	for node in get_tree().get_nodes_in_group(DAMAGEABLE_GROUP):
 		if node == self or not node is Node3D or not is_instance_valid(node):
 			continue
-		if protects_point((node as Node3D).global_position):
+		if SupportNetwork.shield_eligible(self, node) and protects_point((node as Node3D).global_position):
 			count += 1
 	return count
 
