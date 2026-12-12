@@ -548,8 +548,6 @@ func _update_spawn_warnings(delta: float) -> void:
 	for array in get_tree().get_nodes_in_group("communications_arrays"):
 		if array.has_method("provides_intel") and array.provides_intel():
 			online = true
-	var plan := get_spawn_plan(get_next_wave())
-	var signature := str(plan)
 	var show := _navigation_ready() and online and _phase == PHASE_PREPARATION and not _game_over
 	if not show:
 		for marker in _warnings:
@@ -557,6 +555,8 @@ func _update_spawn_warnings(delta: float) -> void:
 		_warnings.clear()
 		_warning_wave = -1
 		return
+	var plan := get_spawn_plan(get_next_wave())
+	var signature := str(plan)
 	if _warning_wave != get_next_wave() or signature != _warning_signature:
 		for marker in _warnings:
 			marker.queue_free()
