@@ -56,6 +56,12 @@ func rewind() -> bool:
 	_playback = samples.duplicate(true)
 	_playback.append({"time": clock, "position": _unit.global_position})
 	_cursor = clock
+	var effect := preload("res://scripts/components/recall_track_effect.gd").new()
+	_unit.get_parent().add_child(effect)
+	effect.top_level = true
+	effect.global_transform = Transform3D.IDENTITY
+	effect.set_meta(&"selection_ignore", true)
+	effect.setup(_unit, _playback)
 	var stun := Status.new()
 	stun.id = &"backspool_rewind"
 	stun.duration = 0.85
