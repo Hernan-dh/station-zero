@@ -24,6 +24,9 @@ const Layout = preload("res://scripts/world_layout.gd")
 const SporeCannoneerScene = preload("res://scenes/spore_cannoneer.tscn")
 const GloamSkaterScene = preload("res://scenes/gloam_skater.tscn")
 const BackspoolScene = preload("res://scenes/backspool.tscn")
+const VotiveTwinScene = preload("res://scenes/votive_twin.tscn")
+var _unpaired_twins: Dictionary = {}
+const KIND_TWIN := &"twin"
 const KIND_BACKSPOOL := &"backspool"
 const KIND_SKATER := &"skater"
 const KIND_CANNONEER := &"cannoneer"
@@ -211,13 +214,15 @@ func _spawn_wave(wave: int, count: int) -> void:
 	var health_multiplier := _health_multiplier(wave)
 	var damage_multiplier := _damage_multiplier(wave)
 	var speed_multiplier := _speed_multiplier(wave)
-	var sentinel_count := _sentinel_count(wave, count)
-	var swarm_count := _swarm_count(wave, count - sentinel_count)
-	var reaver_count := _reaver_count(wave, count - sentinel_count - swarm_count)
-	var backspool_count := 1 if wave >= 6 and count - sentinel_count - swarm_count - reaver_count > 0 else 0
-	var skater_count := _skater_count(wave, count - sentinel_count - swarm_count - reaver_count - backspool_count)
-	var cannoneer_count := _cannoneer_count(wave, count - sentinel_count - swarm_count - reaver_count - skater_count - backspool_count)
-	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count - reaver_count - cannoneer_count - skater_count - backspool_count)
+	var twin_count := 2 if wave >= 7 and count >= 2 else 0
+	var budget := count - twin_count
+	var sentinel_count := _sentinel_count(wave, budget)
+	var swarm_count := _swarm_count(wave, budget - sentinel_count)
+	var reaver_count := _reaver_count(wave, budget - sentinel_count - swarm_count)
+	var backspool_count := 1 if wave >= 6 and budget - sentinel_count - swarm_count - reaver_count > 0 else 0
+	var skater_count := _skater_count(wave, budget - sentinel_count - swarm_count - reaver_count - backspool_count)
+	var cannoneer_count := _cannoneer_count(wave, budget - sentinel_count - swarm_count - reaver_count - skater_count - backspool_count)
+	var mantis_count := _mantis_count(wave, budget - sentinel_count - swarm_count - reaver_count - cannoneer_count - skater_count - backspool_count)
 	var plan := get_spawn_plan(wave)
 	_pending_spawns.clear()
 	_wave_elapsed = 0.0
@@ -241,6 +246,8 @@ func _spawn_wave(wave: int, count: int) -> void:
 			kind = KIND_BACKSPOOL
 		elif index < sentinel_count + swarm_count + reaver_count + cannoneer_count + skater_count + backspool_count + mantis_count:
 			kind = KIND_MANTIS
+		if index >= count - twin_count:
+			kind = KIND_TWIN
 		var batch := mini(2, index * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
 		_pending_spawns.append({"time": float(batch) * reinforcement_delay,
 			"angle": angle, "spawn": plan[index], "wave": wave, "kind": kind,
@@ -278,13 +285,15 @@ func reward_for_wave(wave: int) -> int:
 ## an upcoming wave without spawning anything.
 func get_wave_preview(wave: int) -> Dictionary:
 	var count := wave_enemy_count(wave)
-	var sentinels := _sentinel_count(wave, count)
-	var swarms := _swarm_count(wave, count - sentinels)
-	var reavers := _reaver_count(wave, count - sentinels - swarms)
-	var backspools := 1 if wave >= 6 and count - sentinels - swarms - reavers > 0 else 0
-	var skaters := _skater_count(wave, count - sentinels - swarms - reavers - backspools)
-	var cannoneers := _cannoneer_count(wave, count - sentinels - swarms - reavers - skaters - backspools)
-	var mantises := _mantis_count(wave, count - sentinels - swarms - reavers - cannoneers - skaters - backspools)
+	var twins := 2 if wave >= 7 and count >= 2 else 0
+	var budget := count - twins
+	var sentinels := _sentinel_count(wave, budget)
+	var swarms := _swarm_count(wave, budget - sentinels)
+	var reavers := _reaver_count(wave, budget - sentinels - swarms)
+	var backspools := 1 if wave >= 6 and budget - sentinels - swarms - reavers > 0 else 0
+	var skaters := _skater_count(wave, budget - sentinels - swarms - reavers - backspools)
+	var cannoneers := _cannoneer_count(wave, budget - sentinels - swarms - reavers - skaters - backspools)
+	var mantises := _mantis_count(wave, budget - sentinels - swarms - reavers - cannoneers - skaters - backspools)
 	return {
 		"wave": wave,
 		"count": count,
@@ -297,7 +306,8 @@ func get_wave_preview(wave: int) -> Dictionary:
 		"cannoneers": cannoneers,
 		"skaters": skaters,
 		"backspools": backspools,
-		"brutes": maxi(0, count - sentinels - swarms - reavers - cannoneers - skaters - backspools - mantises),
+		"twins": twins,
+		"brutes": maxi(0, budget - sentinels - swarms - reavers - cannoneers - skaters - backspools - mantises),
 		"elite": _is_elite_wave(wave),
 		"health_multiplier": _health_multiplier(wave),
 		"damage_multiplier": _damage_multiplier(wave),
@@ -363,6 +373,10 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	var kind_name := "MireBrute"
 	var speed_range := mire_brute_speed
 	match kind:
+		KIND_TWIN:
+			scene = VotiveTwinScene
+			kind_name = "VotiveTwin"
+			speed_range = Vector2(3.0, 3.5)
 		KIND_BACKSPOOL:
 			scene = BackspoolScene
 			kind_name = "Backspool"
@@ -407,6 +421,14 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	add_child(enemy)
 	enemy.global_position = _spawn_point(angle, _counter) if spawn_position == null else spawn_position
 	_register_enemy(enemy)
+	if kind == KIND_TWIN:
+		var previous: WeakRef = _unpaired_twins.get(wave)
+		var partner: Node3D = previous.get_ref() as Node3D if previous != null else null
+		if is_instance_valid(partner) and partner.is_alive():
+			enemy.pair_with(partner)
+			_unpaired_twins.erase(wave)
+		else:
+			_unpaired_twins[wave] = weakref(enemy)
 	enemies_changed.emit(get_remaining_enemies(), _wave_total)
 
 func _spawn_point(angle: float, index: int) -> Vector3:
