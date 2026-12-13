@@ -1,0 +1,16 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://scripts/components/backspool.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/components/enemy_navigator.gd" id="2"]
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(2.5, 3.1, 2.8)
+[node name="Backspool" type="Node3D" groups=["enemy_models", "enemies"]]
+script = ExtResource("1")
+metadata/display_name = "Backspool"
+[node name="Model" type="Node3D" parent="."]
+[node name="Navigator" type="Node" parent="."]
+script = ExtResource("2")
+[node name="SelectionBody" type="StaticBody3D" parent="."]
+collision_mask = 0
+[node name="Shape" type="CollisionShape3D" parent="SelectionBody"]
+position = Vector3(0, 1.55, 0)
+shape = SubResource("Shape")

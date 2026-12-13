@@ -23,6 +23,8 @@ const Layout = preload("res://scripts/world_layout.gd")
 
 const SporeCannoneerScene = preload("res://scenes/spore_cannoneer.tscn")
 const GloamSkaterScene = preload("res://scenes/gloam_skater.tscn")
+const BackspoolScene = preload("res://scenes/backspool.tscn")
+const KIND_BACKSPOOL := &"backspool"
 const KIND_SKATER := &"skater"
 const KIND_CANNONEER := &"cannoneer"
 const KIND_REAVER := &"reaver"
@@ -212,9 +214,10 @@ func _spawn_wave(wave: int, count: int) -> void:
 	var sentinel_count := _sentinel_count(wave, count)
 	var swarm_count := _swarm_count(wave, count - sentinel_count)
 	var reaver_count := _reaver_count(wave, count - sentinel_count - swarm_count)
-	var skater_count := _skater_count(wave, count - sentinel_count - swarm_count - reaver_count)
-	var cannoneer_count := _cannoneer_count(wave, count - sentinel_count - swarm_count - reaver_count - skater_count)
-	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count - reaver_count - cannoneer_count - skater_count)
+	var backspool_count := 1 if wave >= 6 and count - sentinel_count - swarm_count - reaver_count > 0 else 0
+	var skater_count := _skater_count(wave, count - sentinel_count - swarm_count - reaver_count - backspool_count)
+	var cannoneer_count := _cannoneer_count(wave, count - sentinel_count - swarm_count - reaver_count - skater_count - backspool_count)
+	var mantis_count := _mantis_count(wave, count - sentinel_count - swarm_count - reaver_count - cannoneer_count - skater_count - backspool_count)
 	var plan := get_spawn_plan(wave)
 	_pending_spawns.clear()
 	_wave_elapsed = 0.0
@@ -234,7 +237,9 @@ func _spawn_wave(wave: int, count: int) -> void:
 			kind = KIND_CANNONEER
 		elif index < sentinel_count + swarm_count + reaver_count + cannoneer_count + skater_count:
 			kind = KIND_SKATER
-		elif index < sentinel_count + swarm_count + reaver_count + cannoneer_count + skater_count + mantis_count:
+		elif index < sentinel_count + swarm_count + reaver_count + cannoneer_count + skater_count + backspool_count:
+			kind = KIND_BACKSPOOL
+		elif index < sentinel_count + swarm_count + reaver_count + cannoneer_count + skater_count + backspool_count + mantis_count:
 			kind = KIND_MANTIS
 		var batch := mini(2, index * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
 		_pending_spawns.append({"time": float(batch) * reinforcement_delay,
@@ -276,9 +281,10 @@ func get_wave_preview(wave: int) -> Dictionary:
 	var sentinels := _sentinel_count(wave, count)
 	var swarms := _swarm_count(wave, count - sentinels)
 	var reavers := _reaver_count(wave, count - sentinels - swarms)
-	var skaters := _skater_count(wave, count - sentinels - swarms - reavers)
-	var cannoneers := _cannoneer_count(wave, count - sentinels - swarms - reavers - skaters)
-	var mantises := _mantis_count(wave, count - sentinels - swarms - reavers - cannoneers - skaters)
+	var backspools := 1 if wave >= 6 and count - sentinels - swarms - reavers > 0 else 0
+	var skaters := _skater_count(wave, count - sentinels - swarms - reavers - backspools)
+	var cannoneers := _cannoneer_count(wave, count - sentinels - swarms - reavers - skaters - backspools)
+	var mantises := _mantis_count(wave, count - sentinels - swarms - reavers - cannoneers - skaters - backspools)
 	return {
 		"wave": wave,
 		"count": count,
@@ -290,7 +296,8 @@ func get_wave_preview(wave: int) -> Dictionary:
 		"reavers": reavers,
 		"cannoneers": cannoneers,
 		"skaters": skaters,
-		"brutes": maxi(0, count - sentinels - swarms - reavers - cannoneers - skaters - mantises),
+		"backspools": backspools,
+		"brutes": maxi(0, count - sentinels - swarms - reavers - cannoneers - skaters - backspools - mantises),
 		"elite": _is_elite_wave(wave),
 		"health_multiplier": _health_multiplier(wave),
 		"damage_multiplier": _damage_multiplier(wave),
@@ -356,6 +363,10 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	var kind_name := "MireBrute"
 	var speed_range := mire_brute_speed
 	match kind:
+		KIND_BACKSPOOL:
+			scene = BackspoolScene
+			kind_name = "Backspool"
+			speed_range = Vector2(2.4, 3.2)
 		KIND_SKATER:
 			scene = GloamSkaterScene
 			kind_name = "GloamSkater"

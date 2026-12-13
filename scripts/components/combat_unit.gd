@@ -66,6 +66,10 @@ func _ready() -> void:
 	_bind_navigator()
 	_prepare_abilities()
 	_sync_animation()
+	if Faction.are_friendly(faction, Faction.ALLY) and not has_node("MovementHistory"):
+		var history := preload("res://scripts/components/movement_history.gd").new()
+		history.name = "MovementHistory"
+		add_child(history)
 
 func _physics_process(delta: float) -> void:
 	if _defeated:
