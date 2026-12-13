@@ -3,7 +3,7 @@ extends "res://scripts/components/combat_unit.gd"
 var _partner: WeakRef
 var _wings: Array[Node3D] = []
 var _clock := 0.0
-var _link: MeshInstance3D
+var _bond: Node3D
 
 func _init() -> void:
 	max_health = 100.0
@@ -23,12 +23,23 @@ func pair_with(other: Node3D) -> void:
 		return
 	_partner = weakref(other)
 	other._partner = weakref(self)
+	if is_instance_valid(_bond):
+		_bond.unravel()
+	_bond = preload("res://scripts/components/votive_bond.gd").new()
+	get_parent().add_child(_bond)
+	_bond.top_level = true
+	_bond.global_transform = Transform3D.IDENTITY
+	_bond.set_meta(&"selection_ignore", true)
+	_bond.setup(self, other)
+	other._bond = _bond
 
 func take_damage(amount: float, source: Node = null) -> float:
 	if _defeated or not is_finite(amount) or amount <= 0:
 		return 0.0
 	var other: Node3D = _partner.get_ref() as Node3D if _partner != null else null
 	if is_instance_valid(other) and other.is_alive():
+		if is_instance_valid(_bond):
+			_bond.pulse(self)
 		var own := _receive_share(amount * 0.5, source)
 		return own + other._receive_share(amount * 0.5, source)
 	return super.take_damage(amount, source)
@@ -65,27 +76,9 @@ func _ready() -> void:
 		wing.material_override = red
 		$Model.add_child(wing)
 		_wings.append(wing)
-	_link = MeshInstance3D.new()
-	var line := CylinderMesh.new()
-	line.top_radius = 0.025
-	line.bottom_radius = 0.025
-	line.height = 1
-	_link.mesh = line
-	_link.material_override = red
-	_link.top_level = true
-	_link.set_meta(&"selection_ignore", true)
-	add_child(_link)
 	super._ready()
 
 func _process(delta: float) -> void:
 	_clock += delta
 	for i in _wings.size():
 		_wings[i].rotation.z = sin(_clock * 3) * 0.1 * (-1 if i == 0 else 1)
-	var other: Node3D = _partner.get_ref() as Node3D if _partner != null else null
-	_link.visible = not _defeated and is_instance_valid(other) and other.is_alive()
-	if _link.visible:
-		var offset: Vector3 = other.global_position - global_position
-		_link.global_position = (global_position + other.global_position) * 0.5
-		_link.scale = Vector3(1, maxf(offset.length(), 0.001), 1)
-		if offset.length_squared() > 0.0001:
-			_link.quaternion = Quaternion(Vector3.UP, offset.normalized())
