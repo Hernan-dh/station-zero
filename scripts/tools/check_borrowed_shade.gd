@@ -1,6 +1,8 @@
 extends SceneTree
 const Unit = preload("res://scripts/components/combat_unit.gd")
 const Status = preload("res://scripts/components/status_effect.gd")
+class Terrain extends Node:
+	func height_at(point): return point.x * 0.3 + sin(point.z) * 0.5
 func _initialize(): call_deferred("check")
 func check():
 	var ground = Unit.new()
@@ -18,6 +20,13 @@ func check():
 		skater.set_physics_process(false)
 		skater.get_node("Navigator").set_physics_process(false)
 		skaters.append(skater)
+	var terrain := Terrain.new()
+	root.add_child(terrain)
+	skaters[0]._rebuild_shadow(terrain)
+	var vertices = skaters[0]._field.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for vertex in vertices:
+		assert(absf(vertex.y - terrain.height_at(vertex) - 0.08) < 0.0001)
+	terrain.queue_free()
 	ground.set_physics_process(false)
 	hunter.set_physics_process(false)
 	assert(ground.has_status_effect(&"borrowed_shade"))
