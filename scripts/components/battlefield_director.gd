@@ -26,6 +26,8 @@ const GloamSkaterScene = preload("res://scenes/gloam_skater.tscn")
 const BackspoolScene = preload("res://scenes/backspool.tscn")
 const VotiveTwinScene = preload("res://scenes/votive_twin.tscn")
 var _unpaired_twins: Dictionary = {}
+const LacquerAspScene = preload("res://scenes/lacquer_asp.tscn")
+const KIND_ASP := &"asp"
 const KIND_TWIN := &"twin"
 const KIND_BACKSPOOL := &"backspool"
 const KIND_SKATER := &"skater"
@@ -215,7 +217,8 @@ func _spawn_wave(wave: int, count: int) -> void:
 	var damage_multiplier := _damage_multiplier(wave)
 	var speed_multiplier := _speed_multiplier(wave)
 	var twin_count := 2 if wave >= 7 and count >= 2 else 0
-	var budget := count - twin_count
+	var asp_count := 1 if wave >= 3 and count - twin_count > 0 else 0
+	var budget := count - twin_count - asp_count
 	var sentinel_count := _sentinel_count(wave, budget)
 	var swarm_count := _swarm_count(wave, budget - sentinel_count)
 	var reaver_count := _reaver_count(wave, budget - sentinel_count - swarm_count)
@@ -246,6 +249,8 @@ func _spawn_wave(wave: int, count: int) -> void:
 			kind = KIND_BACKSPOOL
 		elif index < sentinel_count + swarm_count + reaver_count + cannoneer_count + skater_count + backspool_count + mantis_count:
 			kind = KIND_MANTIS
+		if index >= budget and index < count - twin_count:
+			kind = KIND_ASP
 		if index >= count - twin_count:
 			kind = KIND_TWIN
 		var batch := mini(2, index * 3 / maxi(count, 1)) if pattern == "REINFORCEMENTS" else 0
@@ -286,7 +291,8 @@ func reward_for_wave(wave: int) -> int:
 func get_wave_preview(wave: int) -> Dictionary:
 	var count := wave_enemy_count(wave)
 	var twins := 2 if wave >= 7 and count >= 2 else 0
-	var budget := count - twins
+	var asps := 1 if wave >= 3 and count - twins > 0 else 0
+	var budget := count - twins - asps
 	var sentinels := _sentinel_count(wave, budget)
 	var swarms := _swarm_count(wave, budget - sentinels)
 	var reavers := _reaver_count(wave, budget - sentinels - swarms)
@@ -307,6 +313,7 @@ func get_wave_preview(wave: int) -> Dictionary:
 		"skaters": skaters,
 		"backspools": backspools,
 		"twins": twins,
+		"asps": asps,
 		"brutes": maxi(0, budget - sentinels - swarms - reavers - cannoneers - skaters - backspools - mantises),
 		"elite": _is_elite_wave(wave),
 		"health_multiplier": _health_multiplier(wave),
@@ -373,6 +380,10 @@ func _spawn_enemy(angle: float, wave: int, kind: StringName,
 	var kind_name := "MireBrute"
 	var speed_range := mire_brute_speed
 	match kind:
+		KIND_ASP:
+			scene = LacquerAspScene
+			kind_name = "LacquerAsp"
+			speed_range = Vector2(2.8, 3.6)
 		KIND_TWIN:
 			scene = VotiveTwinScene
 			kind_name = "VotiveTwin"

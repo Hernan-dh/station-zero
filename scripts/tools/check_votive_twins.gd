@@ -36,7 +36,7 @@ func check():
 	d.set_process(false)
 	for wave in range(1, 30):
 		var p = d.get_wave_preview(wave)
-		assert(p.count == p.brutes + p.mantises + p.sentinels + p.swarms + p.reavers + p.cannoneers + p.skaters + p.backspools + p.twins)
+		assert(p.count == p.brutes + p.mantises + p.sentinels + p.swarms + p.reavers + p.cannoneers + p.skaters + p.backspools + p.twins + p.asps)
 	assert(d.get_wave_preview(7).twins == 2)
 	print("PASS: equal sharing from either twin, lethal split, freed partner and wave budgets")
 	a.queue_free()
