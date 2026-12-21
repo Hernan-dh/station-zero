@@ -86,7 +86,11 @@ func set_selection(target: Node3D) -> void:
 	if is_instance_valid(selected_object):
 		for mesh in selected_object.find_children("*", "MeshInstance3D", true, false):
 			mesh.material_overlay = null
+	if is_instance_valid(selected_object) and selected_object.has_method("set_selection_display"):
+		selected_object.set_selection_display(false)
 	selected_object = target
+	if is_instance_valid(target) and target.has_method("set_selection_display"):
+		target.set_selection_display(true)
 	selection_panel.visible = target != null
 	selection_panel.offset_top = InterfaceStyle.SELECTION_TOP
 	_info.custom_minimum_size.x = InterfaceStyle.CONTROL_WIDTH

@@ -30,7 +30,10 @@ const DIRECTOR_GROUP := &"wave_director"
 var rally_point := Vector3.ZERO
 var rally_configured := false
 var setting_rally := false
+@export var defense_radius := 18.0
+var _selection_display := false
 var _rally_marker: MeshInstance3D
+var _rally_preview: MeshInstance3D
 
 var requested_open := true
 var aperture := 1.0
@@ -211,6 +214,7 @@ func _spawn_reinforcement(index: int, spawn_position: Variant = null, unit_id :=
 		var navigation := get_tree().get_first_node_in_group("battlefield_navigation")
 		if navigation != null and navigation.is_initialized():
 			ally.global_position.y = navigation.height_at(ally.global_position)
+	ally.defend_radius = defense_radius
 	ally.set_rally_point(rally_point)
 	_allies.append(ally)
 	ally.tree_exiting.connect(_on_ally_exiting.bind(ally), CONNECT_ONE_SHOT)
@@ -248,6 +252,7 @@ func _tick_summon(delta: float) -> void:
 		summon_reinforcements(auto_unit)
 
 func _process(delta: float) -> void:
+	_update_rally_display()
 	var target := 1.0 if requested_open and grid_powered else 0.0
 	_tick_summon(delta)
 	if aperture != target or pulse > 0.0:
@@ -332,26 +337,15 @@ func set_rally_point(point: Vector3) -> bool:
 	point.y = navigation.height_at(point)
 	if not is_finite(point.y):
 		return false
+	if is_instance_valid(_rally_preview):
+		_rally_preview.hide()
 	rally_point = point
 	rally_configured = true
 	setting_rally = false
 	for ally in _allies:
 		if is_instance_valid(ally) and ally.is_alive():
 			ally.set_rally_point(point)
-	if not is_instance_valid(_rally_marker):
-		_rally_marker = MeshInstance3D.new()
-		var ring := TorusMesh.new()
-		ring.inner_radius = 0.65
-		ring.outer_radius = 0.8
-		_rally_marker.mesh = ring
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Color(0.25, 1.0, 0.8)
-		_rally_marker.material_override = material
-		_rally_marker.set_meta(&"selection_ignore", true)
-		add_child(_rally_marker)
-		_rally_marker.top_level = true
-	_rally_marker.global_position = point + Vector3.UP * 0.1
+	_refresh_rally_marker()
 	_publish_state(true)
 	return true
 
@@ -374,3 +368,54 @@ func _input(event: InputEvent) -> void:
 			var hit := placement.raycast_terrain(camera, event.position)
 			if not hit.is_empty():
 				set_rally_point(hit.position)
+
+func set_selection_display(selected: bool) -> void:
+	_selection_display = selected
+	if not selected:
+		setting_rally = false
+	_update_rally_display()
+
+func _overlay() -> MeshInstance3D:
+	var overlay := preload("res://scripts/components/rally_overlay.gd").new()
+	add_child(overlay)
+	overlay.hide()
+	return overlay
+
+func _refresh_rally_marker() -> void:
+	var navigation := get_tree().get_first_node_in_group("battlefield_navigation")
+	if not _selection_display or not is_alive() or navigation == null or not navigation.is_initialized():
+		if is_instance_valid(_rally_marker):
+			_rally_marker.hide()
+		return
+	if not is_instance_valid(_rally_marker):
+		_rally_marker = _overlay()
+	_rally_marker.show_at(rally_point, defense_radius, navigation)
+
+func preview_rally_point(point: Vector3) -> bool:
+	var navigation := get_tree().get_first_node_in_group("battlefield_navigation")
+	if navigation == null or not navigation.is_initialized():
+		return false
+	if not is_instance_valid(_rally_preview):
+		_rally_preview = _overlay()
+	var valid: bool = navigation.is_walkable_at(point) and is_finite(float(navigation.height_at(point)))
+	_rally_preview.show_at(point, defense_radius, navigation, valid, true)
+	return valid
+
+func _update_rally_display() -> void:
+	if is_instance_valid(_rally_preview):
+		_rally_preview.hide()
+	if not _selection_display or not is_alive():
+		if is_instance_valid(_rally_marker):
+			_rally_marker.hide()
+		return
+	if not is_instance_valid(_rally_marker) or not _rally_marker.visible:
+		_refresh_rally_marker()
+	if not setting_rally or get_viewport().gui_get_hovered_control() != null:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var placement := preload("res://scripts/build_placement.gd").new(self)
+	var hit := placement.raycast_terrain(camera, get_viewport().get_mouse_position())
+	if not hit.is_empty():
+		preview_rally_point(hit.position)
