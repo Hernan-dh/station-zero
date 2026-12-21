@@ -257,6 +257,7 @@ func _publish_state(force := false) -> void:
 		"status": status_text(),
 		"unit": selected_unit,
 		"auto_unit": auto_unit,
+		"summon_cooldown": effective_summon_cooldown(),
 		"aperture": roundi(aperture * 100.0),
 		"requested_open": requested_open,
 		"open": is_open(),

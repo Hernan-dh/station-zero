@@ -5,6 +5,9 @@ const InterfaceStyle = preload("res://scripts/interface_style.gd")
 var roster_scroll: ScrollContainer
 var _unit_buttons: Dictionary = {}
 var auto_selector: OptionButton
+var summon_terms: Label
+var selected_summary: Label
+var auto_summary: Label
 var _gate: PortalGate
 var _status: Label
 var _aperture_label: Label
@@ -50,10 +53,15 @@ func bind(gate: PortalGate) -> void:
 		description.custom_minimum_size.x = 155
 	power_button = InterfaceStyle.button(self, "", true)
 	power_button.toggled.connect(gate.set_open)
-	summon_button = InterfaceStyle.button(self, "SUMMON REINFORCEMENTS")
+	selected_summary = InterfaceStyle.label(self, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.IVORY, Vector2.ZERO)
+	var summon_row := HBoxContainer.new()
+	add_child(summon_row)
+	summon_button = InterfaceStyle.button(summon_row, "SUMMON")
+	summon_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summon_terms = InterfaceStyle.label(summon_row, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.ACCENT, Vector2.ZERO)
 	summon_button.tooltip_text = "Summon the selected squad."
 	summon_button.pressed.connect(gate.summon_reinforcements)
-	InterfaceStyle.label(self, "AUTOMATIC SUMMON UNIT", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
+	auto_summary = InterfaceStyle.label(self, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
 	auto_selector = OptionButton.new()
 	for blueprint in gate.SUMMON_UNITS:
 		auto_selector.add_item(blueprint.name)
@@ -75,8 +83,11 @@ func _sync() -> void:
 			auto_selector.select(index)
 	for id in _unit_buttons:
 		_unit_buttons[id].set_pressed_no_signal(id == _gate.selected_unit)
-	summon_button.text = "SUMMON " + str(_gate.selected_blueprint().name).to_upper()
+	selected_summary.text = str(_gate.selected_blueprint().name).to_upper()
+	auto_summary.text = "AUTO UNIT: " + str(_gate.blueprint_for(_gate.auto_unit).name)
 	var plan := _gate.summon_plan()
+	summon_button.text = "SUMMON %d" % plan.count
+	summon_terms.text = "%d MATERIALS\n%.1fs COOLDOWN" % [roundi(plan.cost), _gate.effective_summon_cooldown()]
 	summon_button.tooltip_text = "Summon %d allies for %d materials." % [plan.count, roundi(plan.cost)]
 	_aperture_label.text = "APERTURE   %03d%%" % roundi(_gate.aperture * 100.0)
 	_aperture_bar.value = _gate.aperture * 100.0
