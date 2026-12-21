@@ -23,6 +23,7 @@ var _object_controls: Dictionary = {}
 
 func _ready() -> void:
 	build_interface()
+	get_viewport().size_changed.connect(_queue_panel_fit)
 	selection_material = StandardMaterial3D.new()
 	selection_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	selection_material.albedo_color = Color(TEAL, InterfaceStyle.SELECTION_OVERLAY_ALPHA)
@@ -100,6 +101,7 @@ func set_selection(target: Node3D) -> void:
 				continue
 			mesh.material_overlay = selection_material
 	selection_changed.emit(target)
+	_queue_panel_fit()
 
 func build_interface() -> void:
 	var ui := Control.new()
@@ -129,3 +131,20 @@ func build_interface() -> void:
 	InterfaceStyle.label(_info, "SELECTED OBJECT", InterfaceStyle.FONT_CAPTION, TEAL, Vector2.ZERO)
 	selection_name = InterfaceStyle.label(_info, "", InterfaceStyle.FONT_NAME, IVORY, Vector2.ZERO)
 	selection_panel.hide()
+
+func _queue_panel_fit() -> void:
+	call_deferred("_fit_selected_panel")
+
+func _fit_selected_panel() -> void:
+	if not is_instance_valid(selected_object) or not _object_controls.has(selected_object):
+		return
+	var controls: Control = _object_controls[selected_object].control
+	if not controls.has_method("fit_available_height"):
+		return
+	var height := get_viewport().get_visible_rect().size.y
+	# Preserve the footer clearance and the selection heading/panel padding.
+	var heading := _info.get_combined_minimum_size().y - controls.get_combined_minimum_size().y + InterfaceStyle.SELECTION_CONTENT_MARGIN * 2
+	controls.fit_available_height(height + InterfaceStyle.SELECTION_BOTTOM - 20.0 - heading)
+	selection_panel.offset_top = 20.0 - height
+	selection_panel.offset_bottom = InterfaceStyle.SELECTION_BOTTOM
+	selection_panel.size.y = height + InterfaceStyle.SELECTION_BOTTOM - 20.0

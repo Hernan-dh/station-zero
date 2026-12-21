@@ -2,6 +2,7 @@ extends VBoxContainer
 
 const PortalGate = preload("res://scripts/components/portal_gate.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+var roster_scroll: ScrollContainer
 var _unit_buttons: Dictionary = {}
 var auto_selector: OptionButton
 var _gate: PortalGate
@@ -23,6 +24,7 @@ func bind(gate: PortalGate) -> void:
 	_summon_label = InterfaceStyle.label(self, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
 	InterfaceStyle.label(self, "SUMMON UNIT", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
 	var scroll := ScrollContainer.new()
+	roster_scroll = scroll
 	scroll.custom_minimum_size = Vector2(0, 230)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
@@ -86,3 +88,10 @@ func _sync() -> void:
 	summon_button.disabled = not _gate.summon_ready()
 	auto_button.set_pressed_no_signal(_gate.auto_summon)
 	pulse_button.disabled = not _gate.is_open() or _gate.pulse > 0.0
+
+## Reserve the fixed controls first; only the roster consumes remaining space.
+func fit_available_height(available: float) -> void:
+	if roster_scroll == null:
+		return
+	var fixed := get_combined_minimum_size().y - roster_scroll.custom_minimum_size.y
+	roster_scroll.custom_minimum_size.y = clampf(available - fixed, 40.0, 300.0)
