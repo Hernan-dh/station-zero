@@ -20,6 +20,8 @@ var power_button: Button
 var summon_button: Button
 var auto_button: Button
 var pulse_button: Button
+var rally_button: Button
+var rally_label: Label
 
 func bind(gate: PortalGate) -> void:
 	_gate = gate
@@ -77,6 +79,14 @@ func bind(gate: PortalGate) -> void:
 	pulse_button.tooltip_text = "Send a visible energy ripple through the stable vortex."
 	pulse_button.pressed.connect(gate.emit_resonance)
 	InterfaceStyle.label(self, "ANCIENT GATE   /   CORE APPROACH", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
+	rally_label = InterfaceStyle.label(self, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.TEAL, Vector2.ZERO)
+	rally_button = InterfaceStyle.button(self, "SET RALLY POINT")
+	rally_button.pressed.connect(func():
+		if gate.setting_rally:
+			gate.setting_rally = false
+			_sync()
+		else:
+			gate.begin_rally_selection())
 	columns = BoxContainer.new()
 	columns.add_theme_constant_override("separation", 16)
 	add_child(columns)
@@ -97,6 +107,8 @@ func bind(gate: PortalGate) -> void:
 
 func _sync() -> void:
 	_status.text = _gate.status_text()
+	rally_button.text = "CANCEL RALLY SELECTION" if _gate.setting_rally else "SET RALLY POINT"
+	rally_label.text = "CLICK WALKABLE TERRAIN • ESC TO CANCEL" if _gate.setting_rally else "DEFEND RALLY  %.0f, %.0f" % [_gate.rally_point.x, _gate.rally_point.z]
 	for index in _gate.SUMMON_UNITS.size():
 		if _gate.SUMMON_UNITS[index].id == _gate.auto_unit:
 			auto_selector.select(index)

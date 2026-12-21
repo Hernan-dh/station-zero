@@ -27,6 +27,11 @@ const DIRECTOR_GROUP := &"wave_director"
 @export var max_active_allies := 6
 @export var auto_summon := true
 
+var rally_point := Vector3.ZERO
+var rally_configured := false
+var setting_rally := false
+var _rally_marker: MeshInstance3D
+
 var requested_open := true
 var aperture := 1.0
 var pulse := 0.0
@@ -42,6 +47,8 @@ var _core: StandardMaterial3D
 var _pick_radius := 1.0
 
 func _ready() -> void:
+	add_to_group("portal_gates")
+	rally_point = global_position
 	requested_open = starts_open
 	aperture = 1.0 if starts_open else 0.0
 	_summon_timer = float(selected_blueprint().cooldown)
@@ -204,6 +211,7 @@ func _spawn_reinforcement(index: int, spawn_position: Variant = null, unit_id :=
 		var navigation := get_tree().get_first_node_in_group("battlefield_navigation")
 		if navigation != null and navigation.is_initialized():
 			ally.global_position.y = navigation.height_at(ally.global_position)
+	ally.set_rally_point(rally_point)
 	_allies.append(ally)
 	ally.tree_exiting.connect(_on_ally_exiting.bind(ally), CONNECT_ONE_SHOT)
 
@@ -257,6 +265,8 @@ func _publish_state(force := false) -> void:
 		"status": status_text(),
 		"unit": selected_unit,
 		"auto_unit": auto_unit,
+		"rally": rally_point,
+		"setting_rally": setting_rally,
 		"summon_cooldown": effective_summon_cooldown(),
 		"aperture": roundi(aperture * 100.0),
 		"requested_open": requested_open,
@@ -308,3 +318,59 @@ func select_auto_unit(id: String) -> void:
 			auto_unit = id
 			_publish_state(true)
 			return
+
+func begin_rally_selection() -> void:
+	for gate in get_tree().get_nodes_in_group("portal_gates"):
+		gate.setting_rally = false
+	setting_rally = true
+	_publish_state(true)
+
+func set_rally_point(point: Vector3) -> bool:
+	var navigation := get_tree().get_first_node_in_group("battlefield_navigation")
+	if navigation == null or not navigation.is_initialized() or not navigation.is_walkable_at(point):
+		return false
+	point.y = navigation.height_at(point)
+	if not is_finite(point.y):
+		return false
+	rally_point = point
+	rally_configured = true
+	setting_rally = false
+	for ally in _allies:
+		if is_instance_valid(ally) and ally.is_alive():
+			ally.set_rally_point(point)
+	if not is_instance_valid(_rally_marker):
+		_rally_marker = MeshInstance3D.new()
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.65
+		ring.outer_radius = 0.8
+		_rally_marker.mesh = ring
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.25, 1.0, 0.8)
+		_rally_marker.material_override = material
+		_rally_marker.set_meta(&"selection_ignore", true)
+		add_child(_rally_marker)
+		_rally_marker.top_level = true
+	_rally_marker.global_position = point + Vector3.UP * 0.1
+	_publish_state(true)
+	return true
+
+func _input(event: InputEvent) -> void:
+	if not setting_rally or not is_alive():
+		return
+	if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed):
+		setting_rally = false
+		_publish_state(true)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if get_viewport().gui_get_hovered_control() != null:
+			return
+		get_viewport().set_input_as_handled()
+		if event.pressed:
+			var camera := get_viewport().get_camera_3d()
+			if camera == null:
+				return
+			var placement := preload("res://scripts/build_placement.gd").new(self)
+			var hit := placement.raycast_terrain(camera, event.position)
+			if not hit.is_empty():
+				set_rally_point(hit.position)

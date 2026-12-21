@@ -26,6 +26,7 @@ func check():
 		gate._summon_timer = 0
 		assert(gate.summon_reinforcements() == 2)
 		var ally = gate._allies[-1]
+		ally.set_rally_point(hostile.global_position)
 		ally.global_position = hostile.global_position + Vector3(0, 0, 1)
 		ally.set_physics_process(false)
 		var before: float = hostile.health

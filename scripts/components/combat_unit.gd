@@ -46,6 +46,10 @@ const ATTACK_COOLDOWN := &"attack"
 		if is_node_ready():
 			_prepare_abilities()
 
+var has_rally_point := false
+var rally_point := Vector3.ZERO
+@export var defend_radius := 18.0
+
 var _defeated := false
 var _registered := false
 var _navigator: Node
@@ -502,6 +506,8 @@ func _select_combat_target() -> Node3D:
 	var unit_target: Node3D
 	var best := _engagement_distance() * _engagement_distance()
 	for candidate in Targeting.hostile_candidates(self):
+		if has_rally_point and Vector2(candidate.global_position.x - rally_point.x, candidate.global_position.z - rally_point.z).length() > defend_radius:
+			continue
 		if candidate.has_method("has_status_effect") and candidate.has_status_effect(&"borrowed_shade"):
 			continue
 		if _navigator != null and _navigator.has_method("can_pursue") and not _navigator.can_pursue(candidate):
@@ -668,3 +674,12 @@ func _on_death_animation_finished() -> void:
 ## Called only after _ready has built procedural geometry in a preview world.
 func prepare_portrait() -> void:
 	pass
+
+func set_rally_point(point: Vector3) -> void:
+	has_rally_point = true
+	rally_point = point
+	_combat_target = null
+	if is_instance_valid(_navigator):
+		_navigator.clear_focus_target()
+		_navigator.set("_path", PackedVector3Array())
+		_navigator.set("_repath_timer", 0.0)

@@ -208,6 +208,13 @@ func _request_route() -> void:
 	if TargetQuery.Faction.are_friendly(TargetQuery.faction_of(_actor), TargetQuery.Faction.ALLY):
 		_objective_target = null
 		_path.clear()
+		if "has_rally_point" in _actor and _actor.has_rally_point:
+			var point: Vector3 = _actor.rally_point
+			if Vector2(point.x - _actor.global_position.x, point.z - _actor.global_position.z).length() > 0.8:
+				_path = _navigation.path_to_point(_actor.global_position, point, flying)
+				_path_index = 0
+				_set_state(State.MOVING if not _path.is_empty() else State.BLOCKED)
+				return
 		_set_state(State.IDLE)
 		return
 	var route: Dictionary = _navigation.request_route(_actor.global_position, flying)

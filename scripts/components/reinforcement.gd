@@ -109,7 +109,7 @@ func _process(delta: float) -> void:
 		return
 	_flash = maxf(0.0, _flash - delta)
 	_animate(delta)
-	var target := Targeting.nearest_hostile(self, global_position)
+	var target := _select_combat_target() if has_rally_point else Targeting.nearest_hostile(self, global_position)
 	if target != null:
 		_pursue(target, delta)
 	else:
@@ -134,7 +134,7 @@ func _pursue(target: Node3D, delta: float) -> void:
 		_beam_end = point
 
 func _return_home(delta: float) -> void:
-	var goal := home_position + Vector3.UP * hover_height
+	var goal := (rally_point if has_rally_point else home_position) + Vector3.UP * hover_height
 	global_position = global_position.move_toward(goal, get_effective_move_speed() * delta)
 	if (goal - global_position).length_squared() > 0.0001:
 		var flat := goal - global_position
