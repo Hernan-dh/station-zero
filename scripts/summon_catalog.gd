@@ -37,6 +37,15 @@ static func units() -> Array[Dictionary]:
 	return _cache
 
 static func _entry(id: String, title: String, scene: PackedScene, unit: Node) -> Dictionary:
-	return {"id": id, "name": title, "scene": scene, "health": unit.get("max_health"),
+	# Per-unit balance includes signature abilities and permanence. New units
+	# receive a stat-derived fallback until deliberately tuned.
+	var balance := {"construct": Vector2(25, 18), "mire_brute": Vector2(65, 26),
+		"storm_mantis": Vector2(75, 28), "sunlance_sentinel": Vector2(140, 42),
+		"shard_swarm": Vector2(60, 24), "phantom_reaver": Vector2(55, 22),
+		"spore_cannoneer": Vector2(80, 30), "gloam_skater": Vector2(80, 30),
+		"backspool": Vector2(95, 34), "votive_twins": Vector2(60, 28), "lacquer_asp": Vector2(60, 24)}
+	var strength := float(unit.get("max_health")) * 0.25 + float(unit.get("attack_damage")) / maxf(0.1, float(unit.get("attack_interval"))) * 3.0
+	var tuning: Vector2 = balance.get(id, Vector2(maxf(20, roundf(strength)), clampf(14 + strength * 0.16, 18, 60)))
+	return {"cost": tuning.x, "cooldown": tuning.y, "id": id, "name": title, "scene": scene, "health": unit.get("max_health"),
 		"damage": unit.get("attack_damage"), "interval": unit.get("attack_interval"),
 		"ability": unit.get("ability_description")}

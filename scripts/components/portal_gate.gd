@@ -16,14 +16,13 @@ const PORTAL_CORE = preload("res://resources/materials/portal_core.tres")
 var SUMMON_UNITS: Array[Dictionary] = preload("res://scripts/summon_catalog.gd").units()
 
 @export var selected_unit := "construct"
+@export var auto_unit := "construct"
 
 const ECONOMY_GROUP := &"economy"
 const DIRECTOR_GROUP := &"wave_director"
 
 @export var starts_open := true
 @export_range(.1, 20.0) var activation_time := 2.4
-@export_range(0.0, 120.0) var summon_cooldown := 22.0
-@export var summon_cost := 45.0
 @export var squad_size := 2
 @export var max_active_allies := 6
 @export var auto_summon := true
@@ -45,7 +44,7 @@ var _pick_radius := 1.0
 func _ready() -> void:
 	requested_open = starts_open
 	aperture = 1.0 if starts_open else 0.0
-	_summon_timer = summon_cooldown
+	_summon_timer = float(selected_blueprint().cooldown)
 	_pick_radius = _pick_shape.shape.radius
 	_vortex = _surface.material_override.duplicate()
 	_surface.material_override = _vortex
@@ -92,10 +91,10 @@ func status_text() -> String:
 	if aperture > 0.0: return "CLOSING • DISSIPATING ENERGY"
 	return "GATE DORMANT"
 
-func summon_ready() -> bool:
+func summon_ready(unit_id := "") -> bool:
 	if not is_open() or _summon_timer > 0.0:
 		return false
-	var plan := _summon_plan()
+	var plan := _summon_plan(unit_id)
 	if int(plan.count) <= 0:
 		return false
 	var economy := _economy()
@@ -108,18 +107,20 @@ func summon_ready() -> bool:
 func summon_plan() -> Dictionary:
 	return _summon_plan()
 
-func _summon_plan() -> Dictionary:
+func _summon_plan(unit_id := "") -> Dictionary:
+	var blueprint := blueprint_for(unit_id if not unit_id.is_empty() else selected_unit)
+	var chosen: String = blueprint.id
 	_prune_allies()
 	var room := maxi(0, max_active_allies - _allies.size())
 	var count := clampi(squad_size, 0, room)
-	if selected_unit == "votive_twins":
+	if chosen == "votive_twins":
 		count -= count % 2
 	if count <= 0:
 		return {"count": 0, "cost": 0.0}
-	var cost := summon_cost * float(count) / float(maxi(1, squad_size))
+	var cost := float(blueprint.cost) * count
 	var positions: Array[Vector3] = []
 	var navigation := get_tree().get_first_node_in_group("battlefield_navigation") if is_inside_tree() else null
-	if selected_unit != "construct" and navigation != null:
+	if chosen != "construct" and navigation != null:
 		if not navigation.is_initialized():
 			return {"count": 0, "cost": 0.0}
 		for index in count:
@@ -145,8 +146,8 @@ func _summon_plan() -> Dictionary:
 
 func effective_summon_cooldown() -> float:
 	if not is_inside_tree():
-		return summon_cooldown
-	return summon_cooldown * SupportNetwork.cooldown_scale(get_tree(), global_position)
+		return float(selected_blueprint().cooldown)
+	return float(selected_blueprint().cooldown) * SupportNetwork.cooldown_scale(get_tree(), global_position)
 
 func summon_time_remaining() -> float:
 	return _summon_timer
@@ -157,10 +158,11 @@ func active_allies() -> int:
 
 ## Calls a squad of allied constructs through the open gate. Returns how many
 ## arrived; spends materials only when a squad is actually summoned.
-func summon_reinforcements() -> int:
+func summon_reinforcements(unit_id := "") -> int:
+	var chosen: String = blueprint_for(unit_id if not unit_id.is_empty() else selected_unit).id
 	if not is_open() or _summon_timer > 0.0:
 		return 0
-	var plan := _summon_plan()
+	var plan := _summon_plan(chosen)
 	var count := int(plan.count)
 	if count <= 0:
 		return 0
@@ -169,19 +171,19 @@ func summon_reinforcements() -> int:
 		return 0
 	var first := _allies.size()
 	for index in count:
-		_spawn_reinforcement(index, plan.positions[index] if not plan.positions.is_empty() else null)
-	if selected_unit == "votive_twins":
+		_spawn_reinforcement(index, plan.positions[index] if not plan.positions.is_empty() else null, chosen)
+	if chosen == "votive_twins":
 		for index in range(first, _allies.size(), 2):
 			_allies[index].pair_with(_allies[index + 1])
-	_summon_timer = summon_cooldown
+	_summon_timer = float(blueprint_for(chosen).cooldown)
 	pulse = 1.0
 	_sync_visuals()
 	reinforcements_summoned.emit(count)
 	_publish_state(true)
 	return count
 
-func _spawn_reinforcement(index: int, spawn_position: Variant = null) -> void:
-	var blueprint := selected_blueprint()
+func _spawn_reinforcement(index: int, spawn_position: Variant = null, unit_id := "") -> void:
+	var blueprint := blueprint_for(unit_id if not unit_id.is_empty() else selected_unit)
 	var scene: PackedScene = blueprint.scene
 	var ally := scene.instantiate() as Node3D if scene != null else ReinforcementScript.new() as Node3D
 	ally.remove_from_group("enemies")
@@ -234,8 +236,8 @@ func _tick_summon(delta: float) -> void:
 		if is_inside_tree():
 			scale = maxf(0.05, SupportNetwork.cooldown_scale(get_tree(), global_position))
 		_summon_timer = maxf(0.0, _summon_timer - delta / scale)
-	if auto_summon and is_open() and summon_ready() and _director_in_combat():
-		summon_reinforcements()
+	if auto_summon and is_open() and summon_ready(auto_unit) and _director_in_combat():
+		summon_reinforcements(auto_unit)
 
 func _process(delta: float) -> void:
 	var target := 1.0 if requested_open and grid_powered else 0.0
@@ -254,6 +256,7 @@ func _publish_state(force := false) -> void:
 	var snapshot := {
 		"status": status_text(),
 		"unit": selected_unit,
+		"auto_unit": auto_unit,
 		"aperture": roundi(aperture * 100.0),
 		"requested_open": requested_open,
 		"open": is_open(),
@@ -283,8 +286,11 @@ func _sync_visuals() -> void:
 
 
 func selected_blueprint() -> Dictionary:
+	return blueprint_for(selected_unit)
+
+func blueprint_for(id: String) -> Dictionary:
 	for blueprint in SUMMON_UNITS:
-		if blueprint.id == selected_unit:
+		if blueprint.id == id:
 			return blueprint
 	return SUMMON_UNITS[0]
 
@@ -292,5 +298,12 @@ func select_unit(id: String) -> void:
 	for blueprint in SUMMON_UNITS:
 		if blueprint.id == id:
 			selected_unit = id
+			_publish_state(true)
+			return
+
+func select_auto_unit(id: String) -> void:
+	for blueprint in SUMMON_UNITS:
+		if blueprint.id == id:
+			auto_unit = id
 			_publish_state(true)
 			return

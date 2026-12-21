@@ -3,6 +3,7 @@ extends VBoxContainer
 const PortalGate = preload("res://scripts/components/portal_gate.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
 var _unit_buttons: Dictionary = {}
+var auto_selector: OptionButton
 var _gate: PortalGate
 var _status: Label
 var _aperture_label: Label
@@ -41,14 +42,21 @@ func bind(gate: PortalGate) -> void:
 		button.pressed.connect(func(): gate.select_unit(blueprint.id))
 		_unit_buttons[blueprint.id] = button
 		InterfaceStyle.label(info, "HP %d   DMG %d / %.1fs" % [blueprint.health, blueprint.damage, blueprint.interval], InterfaceStyle.FONT_CAPTION, InterfaceStyle.TEAL, Vector2.ZERO)
+		InterfaceStyle.label(info, "%d materials each | %ds cooldown" % [blueprint.cost, blueprint.cooldown], InterfaceStyle.FONT_CAPTION, InterfaceStyle.ACCENT, Vector2.ZERO)
 		var description := InterfaceStyle.label(info, blueprint.ability, InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		description.custom_minimum_size.x = 155
 	power_button = InterfaceStyle.button(self, "", true)
 	power_button.toggled.connect(gate.set_open)
 	summon_button = InterfaceStyle.button(self, "SUMMON REINFORCEMENTS")
-	summon_button.tooltip_text = "Call %d allied constructs through the gate. Costs %d materials." % [gate.squad_size, roundi(gate.summon_cost)]
+	summon_button.tooltip_text = "Summon the selected squad."
 	summon_button.pressed.connect(gate.summon_reinforcements)
+	InterfaceStyle.label(self, "AUTOMATIC SUMMON UNIT", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
+	auto_selector = OptionButton.new()
+	for blueprint in gate.SUMMON_UNITS:
+		auto_selector.add_item(blueprint.name)
+	add_child(auto_selector)
+	auto_selector.item_selected.connect(func(index: int): gate.select_auto_unit(gate.SUMMON_UNITS[index].id))
 	auto_button = InterfaceStyle.button(self, "AUTO SUMMON", true)
 	auto_button.tooltip_text = "Automatically call reinforcements during combat when the gate is ready."
 	auto_button.toggled.connect(func(value: bool) -> void: gate.auto_summon = value)
@@ -60,6 +68,9 @@ func bind(gate: PortalGate) -> void:
 
 func _sync() -> void:
 	_status.text = _gate.status_text()
+	for index in _gate.SUMMON_UNITS.size():
+		if _gate.SUMMON_UNITS[index].id == _gate.auto_unit:
+			auto_selector.select(index)
 	for id in _unit_buttons:
 		_unit_buttons[id].set_pressed_no_signal(id == _gate.selected_unit)
 	summon_button.text = "SUMMON " + str(_gate.selected_blueprint().name).to_upper()
