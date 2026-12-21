@@ -80,4 +80,4 @@ func _can_affect(unit: Node, target: Node) -> bool:
 		return false
 	if target.is_in_group(Targeting.UNIT_GROUP):
 		return Targeting.is_hostile(unit, target)
-	return affects_structures
+	return affects_structures and Targeting.is_hostile(unit, target)

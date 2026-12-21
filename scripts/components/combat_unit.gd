@@ -66,7 +66,7 @@ func _ready() -> void:
 	_bind_navigator()
 	_prepare_abilities()
 	_sync_animation()
-	if Faction.are_friendly(faction, Faction.ALLY) and not has_node("MovementHistory"):
+	if travel_speed > 0.0 and not has_node("MovementHistory"):
 		var history := preload("res://scripts/components/movement_history.gd").new()
 		history.name = "MovementHistory"
 		add_child(history)

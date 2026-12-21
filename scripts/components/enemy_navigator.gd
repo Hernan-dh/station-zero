@@ -159,6 +159,9 @@ func _physics_process(delta: float) -> void:
 		_apply_separation(delta)
 		return
 	if _state != State.MOVING or _path.is_empty():
+		if flying and _state == State.IDLE:
+			_actor.global_position.y = _navigation.flight_height(_actor.global_position, hover_height + sin(_bob_time) * bob_amplitude, _actor_rids())
+		_apply_separation(delta)
 		return
 	var combat_target := get_attack_target()
 	if combat_target != null and _can_engage(combat_target):
@@ -344,7 +347,11 @@ func _separation_vector() -> Vector3:
 	if separation_radius <= 0.0:
 		return Vector3.ZERO
 	var push := Vector3.ZERO
-	for other in get_tree().get_nodes_in_group(ENEMY_GROUP):
+	for other in get_tree().get_nodes_in_group("combat_units"):
+		if not TargetQuery.Faction.are_friendly(TargetQuery.faction_of(_actor), TargetQuery.faction_of(other)):
+			continue
+		if "flying" in other and bool(other.get("flying")) != flying:
+			continue
 		if other == _actor or not other is Node3D or not is_instance_valid(other) or other.is_queued_for_deletion() or not other.is_inside_tree():
 			continue
 		var delta: Vector3 = _actor.global_position - (other as Node3D).global_position
