@@ -22,6 +22,7 @@ const ALLY_GROUP := &"allies"
 const PLAYER_GROUP := &"player_units"
 const ATTACK_COOLDOWN := &"attack"
 
+@export_multiline var ability_description := "Uses its basic attack against hostile targets."
 @export var faction: StringName = Faction.ENEMY
 @export var max_health := 100.0
 @export var health := 100.0

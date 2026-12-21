@@ -11,6 +11,7 @@ var _initialized_body := false
 @export var coat_recharge := 8.0
 
 func _init() -> void:
+	ability_description = "Brittle Coat: halves one incoming hit, then recharges over 8 seconds."
 	max_health = 110.0
 	health = 110.0
 	travel_speed = 3.2

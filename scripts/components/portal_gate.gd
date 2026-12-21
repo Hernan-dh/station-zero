@@ -13,19 +13,7 @@ const ComponentSetup = preload("res://scripts/component_setup.gd")
 const ReinforcementScript = preload("res://scripts/components/reinforcement.gd")
 const PORTAL_CRYSTAL = preload("res://resources/materials/portal_crystal.tres")
 const PORTAL_CORE = preload("res://resources/materials/portal_core.tres")
-const SUMMON_UNITS := [
-	{"id": "construct", "name": "Aether Construct", "scene": null},
-	{"id": "mire_brute", "name": "Mire Brute", "scene": preload("res://scenes/mire_brute.tscn")},
-	{"id": "storm_mantis", "name": "Storm Mantis", "scene": preload("res://scenes/storm_mantis.tscn")},
-	{"id": "sunlance_sentinel", "name": "Sunlance Sentinel", "scene": preload("res://scenes/sunlance_sentinel.tscn")},
-	{"id": "shard_swarm", "name": "Shard Swarm", "scene": preload("res://scenes/shard_swarm.tscn")},
-	{"id": "phantom_reaver", "name": "Phantom Reaver", "scene": preload("res://scenes/phantom_reaver.tscn")},
-	{"id": "spore_cannoneer", "name": "Spore Cannoneer", "scene": preload("res://scenes/spore_cannoneer.tscn")},
-	{"id": "gloam_skater", "name": "Gloam Skater", "scene": preload("res://scenes/gloam_skater.tscn")},
-	{"id": "backspool", "name": "Backspool", "scene": preload("res://scenes/backspool.tscn")},
-	{"id": "votive_twins", "name": "Votive Twins", "scene": preload("res://scenes/votive_twin.tscn")},
-	{"id": "lacquer_asp", "name": "Lacquer Asp", "scene": preload("res://scenes/lacquer_asp.tscn")},
-]
+var SUMMON_UNITS: Array[Dictionary] = preload("res://scripts/summon_catalog.gd").units()
 
 @export var selected_unit := "construct"
 

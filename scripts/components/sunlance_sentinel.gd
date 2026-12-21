@@ -50,6 +50,7 @@ var _core_energy := 1.0
 @onready var _ember: CPUParticles3D = $EmberMotes
 
 func _init() -> void:
+	ability_description = "Solar Judgement: a damaging column of light strikes clustered hostiles."
 	faction = FactionScript.ENEMY
 	max_health = 240.0
 	health = 240.0

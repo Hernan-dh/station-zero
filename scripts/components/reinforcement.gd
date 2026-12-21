@@ -20,6 +20,7 @@ var _light: OmniLight3D
 var _rng := RandomNumberGenerator.new()
 
 func _init() -> void:
+	ability_description = "Aether Bolt: ranged energy attacks. Construct expires after 30 seconds."
 	faction = FactionScript.ALLY
 	max_health = 120.0
 	health = 120.0

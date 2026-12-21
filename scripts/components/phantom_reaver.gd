@@ -18,6 +18,7 @@ var _strike := 0.0
 @onready var _trail: CPUParticles3D = $PhaseTrail
 
 func _init() -> void:
+	ability_description = "Spectral Phase: reduces incoming damage by 65% for 3 seconds."
 	max_health = 85.0
 	health = 85.0
 	travel_speed = 4.8

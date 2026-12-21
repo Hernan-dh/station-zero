@@ -54,6 +54,7 @@ var _claw_points: Array[Vector3] = [
 @onready var _sparks: CPUParticles3D = $ElectricSparks
 
 func _init() -> void:
+	ability_description = "Chain Lightning: jumps between nearby hostile units and structures."
 	faction = FactionScript.ENEMY
 	max_health = 90.0
 	health = 90.0

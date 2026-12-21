@@ -9,6 +9,7 @@ var _recoil := 0.0
 @onready var _spores: CPUParticles3D = $Spores
 
 func _init() -> void:
+	ability_description = "Spore Cannon: long-range spore bursts from a slow armored crawler."
 	max_health = 150.0
 	health = 150.0
 	travel_speed = 2.0

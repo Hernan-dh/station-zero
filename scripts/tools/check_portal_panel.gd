@@ -1,0 +1,20 @@
+extends SceneTree
+func _initialize(): call_deferred("check")
+func check():
+	var gate = load("res://scenes/portal_gate.tscn").instantiate()
+	root.add_child(gate)
+	gate.set_process(false)
+	var before := get_nodes_in_group("combat_units").size()
+	var panel = load("res://scripts/ui/portal_gate_controls.gd").new()
+	root.add_child(panel)
+	panel.bind(gate)
+	assert(panel._unit_buttons.size() == gate.SUMMON_UNITS.size())
+	assert(get_nodes_in_group("combat_units").size() == before)
+	for entry in gate.SUMMON_UNITS:
+		assert(entry.health > 0 and entry.damage > 0 and not entry.ability.is_empty())
+	gate.select_unit("lacquer_asp")
+	assert(panel._unit_buttons.lacquer_asp.button_pressed)
+	print("PASS: discovered roster, model portraits without combat registration, stats and card selection")
+	panel.queue_free()
+	gate.queue_free()
+	quit()

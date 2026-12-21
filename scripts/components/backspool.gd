@@ -9,6 +9,7 @@ var _flash := 0.0
 var _ability: Resource
 
 func _init() -> void:
+	ability_description = "Recall Track: rewinds a mobile hostile along its last 3 seconds of movement."
 	max_health = 120.0
 	health = 120.0
 	travel_speed = 2.8

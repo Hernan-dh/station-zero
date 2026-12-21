@@ -9,6 +9,7 @@ var _shadow_tick := 0.0
 var _shadow_center := Vector3.INF
 
 func _init() -> void:
+	ability_description = "Borrowed Shade: conceals friendly ground units inside its moving shadow."
 	max_health = 95.0
 	health = 95.0
 	travel_speed = 3.6

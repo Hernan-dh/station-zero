@@ -6,6 +6,7 @@ var _clock := 0.0
 var _bond: Node3D
 
 func _init() -> void:
+	ability_description = "Shared Wound: summons a linked pair that splits incoming hits equally while both live."
 	max_health = 100.0
 	health = 100.0
 	flying = true

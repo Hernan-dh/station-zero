@@ -18,6 +18,7 @@ const VAPOR_ABILITY_ID := &"toxic_vapor"
 var _vapor_ability: Resource
 
 func _init() -> void:
+	ability_description = "Toxic Vapor: pulses damage against nearby hostile units."
 	faction = FactionScript.ENEMY
 	max_health = 130.0
 	health = 130.0

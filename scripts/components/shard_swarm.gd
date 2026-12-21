@@ -20,6 +20,7 @@ var _flash := 0.0
 @onready var _core_light: OmniLight3D = $CoreLight
 
 func _init() -> void:
+	ability_description = "Crystalline Volley: launches three orbiting fragments; spent fragments regenerate."
 	max_health = 75.0
 	health = 75.0
 	travel_speed = 4.5
