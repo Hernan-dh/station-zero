@@ -19,7 +19,10 @@ func check():
 	for entry in gate.SUMMON_UNITS:
 		assert(entry.health > 0 and entry.damage > 0 and not entry.ability.is_empty())
 	var portraits := 0
-	for node in panel.find_children("*", "SubViewportContainer", true, false):
+	for node in panel.find_children("*", "TextureRect", true, false):
+		if node.get_script() != preload("res://scripts/ui/unit_portrait.gd"):
+			continue
+		node._build()
 		assert(node._built)
 		assert(node.model_bounds.size.length() > 0.1)
 		portraits += 1
