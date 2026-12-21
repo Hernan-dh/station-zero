@@ -90,27 +90,25 @@ func emit_resonance() -> void:
 	_publish_state()
 
 func status_text() -> String:
-	if requested_open and not grid_powered: return "NO GRID POWER • GATE DORMANT"
-	if is_open():
-		if _summon_timer > 0.0:
-			return "GATE OPEN • NEXT SUMMONS %.0f s" % _summon_timer
-		if active_allies() >= max_active_allies:
-			return "GATE OPEN • SQUAD AT CAPACITY"
-		return "GATE OPEN • REINFORCEMENTS READY"
-	if requested_open: return "OPENING • STABILIZING VORTEX"
-	if aperture > 0.0: return "CLOSING • DISSIPATING ENERGY"
-	return "GATE DORMANT"
+	return summon_status()
+
+func summon_status(unit_id := "") -> String:
+	if not is_alive(): return "GATE DESTROYED"
+	if requested_open and not grid_powered: return "NO GRID POWER"
+	if not requested_open: return "GATE CLOSED"
+	if not is_open(): return "GATE OPENING"
+	var plan := _summon_plan(unit_id)
+	if not str(plan.get("reason", "")).is_empty():
+		return plan.reason
+	var economy := _economy()
+	if economy != null and not bool(economy.can_afford(float(plan.cost))):
+		return "INSUFFICIENT MATERIALS • NEED %d" % ceili(plan.cost)
+	if _summon_timer > 0:
+		return "RECHARGING • %.1f s LEFT" % summon_time_remaining()
+	return "READY • %d UNITS / %d MATERIALS" % [plan.count, ceili(plan.cost)]
 
 func summon_ready(unit_id := "") -> bool:
-	if not is_open() or _summon_timer > 0.0:
-		return false
-	var plan := _summon_plan(unit_id)
-	if int(plan.count) <= 0:
-		return false
-	var economy := _economy()
-	if economy == null:
-		return true
-	return bool(economy.call("can_afford", float(plan.cost)))
+	return summon_status(unit_id).begins_with("READY")
 
 ## The next summon's actual squad size and proportional cost. The gate only
 ## charges for constructs that fit in the remaining ally allowance.
@@ -126,13 +124,13 @@ func _summon_plan(unit_id := "") -> Dictionary:
 	if chosen == "votive_twins":
 		count -= count % 2
 	if count <= 0:
-		return {"count": 0, "cost": 0.0}
+		return {"count": 0, "cost": 0.0, "reason": "PAIR NEEDS 2 FREE SLOTS" if chosen == "votive_twins" and room > 0 else "SQUAD AT CAPACITY"}
 	var cost := float(blueprint.cost) * count
 	var positions: Array[Vector3] = []
 	var navigation := get_tree().get_first_node_in_group("battlefield_navigation") if is_inside_tree() else null
 	if chosen != "construct" and navigation != null:
 		if not navigation.is_initialized():
-			return {"count": 0, "cost": 0.0}
+			return {"count": 0, "cost": cost, "reason": "WAITING FOR NAVIGATION"}
 		for index in count:
 			var found := false
 			for attempt in 96:
@@ -151,7 +149,7 @@ func _summon_plan(unit_id := "") -> Dictionary:
 				found = true
 				break
 			if not found:
-				return {"count": 0, "cost": 0.0}
+				return {"count": 0, "cost": cost, "reason": "DEPLOYMENT AREA BLOCKED"}
 	return {"count": count, "cost": cost, "positions": positions}
 
 func effective_summon_cooldown() -> float:
@@ -160,7 +158,8 @@ func effective_summon_cooldown() -> float:
 	return float(selected_blueprint().cooldown) * SupportNetwork.cooldown_scale(get_tree(), global_position)
 
 func summon_time_remaining() -> float:
-	return _summon_timer
+	var scale := SupportNetwork.cooldown_scale(get_tree(), global_position) if is_inside_tree() else 1.0
+	return _summon_timer * maxf(0.05, scale)
 
 func active_allies() -> int:
 	_prune_allies()
@@ -277,7 +276,9 @@ func _publish_state(force := false) -> void:
 		"requested_open": requested_open,
 		"open": is_open(),
 		"pulsing": pulse > 0.0,
-		"cooldown": roundi(_summon_timer),
+		"cooldown": snappedf(summon_time_remaining(), 0.1),
+		"auto_status": summon_status(auto_unit),
+		"plan": Vector2(summon_plan().count, summon_plan().cost),
 		"allies": active_allies(),
 		"ready": summon_ready(),
 	}

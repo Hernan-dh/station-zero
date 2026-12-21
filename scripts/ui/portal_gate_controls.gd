@@ -116,15 +116,17 @@ func _sync() -> void:
 		_unit_buttons[id].set_pressed_no_signal(id == _gate.selected_unit)
 	selected_summary.text = str(_gate.selected_blueprint().name).to_upper()
 	auto_summary.text = "AUTO UNIT: " + str(_gate.blueprint_for(_gate.auto_unit).name)
+	auto_selector.tooltip_text = _gate.summon_status(_gate.auto_unit)
 	var plan := _gate.summon_plan()
 	summon_button.text = "SUMMON %d" % plan.count
-	summon_terms.text = "%d MATERIALS\n%.1fs COOLDOWN" % [roundi(plan.cost), _gate.effective_summon_cooldown()]
+	summon_terms.text = "%d MATERIALS\n%.1fs COOLDOWN" % [ceili(plan.cost), _gate.effective_summon_cooldown()]
 	summon_button.tooltip_text = "Summon %d allies for %d materials." % [plan.count, roundi(plan.cost)]
 	_aperture_label.text = "APERTURE   %03d%%" % roundi(_gate.aperture * 100.0)
 	_aperture_bar.value = _gate.aperture * 100.0
-	_summon_label.text = "SQUAD %d / %d   /   NEXT CALL %s" % [
-		_gate.active_allies(), _gate.max_active_allies,
-		"READY" if _gate.summon_ready() else "%.0f s" % _gate.summon_time_remaining()]
+	_summon_label.text = "SQUAD %d / %d • %d FREE\n%s" % [
+		_gate.active_allies(), _gate.max_active_allies, maxi(0, _gate.max_active_allies - _gate.active_allies()),
+		"%.1f s LEFT" % _gate.summon_time_remaining() if _gate.summon_time_remaining() > 0 else "COOLDOWN COMPLETE"]
+	summon_button.tooltip_text = _gate.summon_status()
 	power_button.set_pressed_no_signal(_gate.requested_open)
 	power_button.text = "CLOSE GATE" if _gate.requested_open else "OPEN GATE"
 	summon_button.disabled = not _gate.summon_ready()

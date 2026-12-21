@@ -28,6 +28,7 @@ func check():
 	assert(gate._allies[0].get_meta("display_name") == "Sunlance Sentinel")
 	assert(economy.balance == 720)
 	assert(gate.summon_time_remaining() == 42)
+	assert(gate.status_text().begins_with("RECHARGING"))
 	gate._summon_timer = 0
 	gate.select_unit("votive_twins")
 	assert(gate.summon_plan().cost == 120)
@@ -38,6 +39,16 @@ func check():
 	economy.balance = 0
 	assert(gate.summon_reinforcements() == 0)
 	assert(gate.summon_time_remaining() == 0)
+	assert(gate.status_text().begins_with("INSUFFICIENT MATERIALS"))
+	economy.balance = 1000
+	gate.max_active_allies = gate.active_allies() + 1
+	assert(gate.status_text() == "PAIR NEEDS 2 FREE SLOTS")
+	gate.select_unit("construct")
+	assert(gate.summon_plan().count == 1 and gate.summon_plan().cost == 25)
+	assert(gate.summon_ready())
+	gate.max_active_allies = gate.active_allies()
+	assert(gate.status_text() == "SQUAD AT CAPACITY")
+	assert(not gate.summon_ready())
 	print("PASS: independent auto choice, exact costs/cooldowns, pair pricing and insufficient funds")
 	for ally in gate._allies: ally.queue_free()
 	gate.queue_free()
