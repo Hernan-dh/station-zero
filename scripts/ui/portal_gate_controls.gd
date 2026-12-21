@@ -2,6 +2,9 @@ extends VBoxContainer
 
 const PortalGate = preload("res://scripts/components/portal_gate.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+var columns: BoxContainer
+var roster_pane: VBoxContainer
+var actions_pane: VBoxContainer
 var roster_scroll: ScrollContainer
 var _unit_buttons: Dictionary = {}
 var auto_selector: OptionButton
@@ -74,6 +77,22 @@ func bind(gate: PortalGate) -> void:
 	pulse_button.tooltip_text = "Send a visible energy ripple through the stable vortex."
 	pulse_button.pressed.connect(gate.emit_resonance)
 	InterfaceStyle.label(self, "ANCIENT GATE   /   CORE APPROACH", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
+	columns = BoxContainer.new()
+	columns.add_theme_constant_override("separation", 16)
+	add_child(columns)
+	roster_pane = VBoxContainer.new()
+	roster_pane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(roster_pane)
+	actions_pane = VBoxContainer.new()
+	actions_pane.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	InterfaceStyle.panel_separation(actions_pane)
+	columns.add_child(actions_pane)
+	# Keep the roster independent from every gate action and status readout.
+	var roster_title: Node = get_child(scroll.get_index() - 1)
+	for child in get_children():
+		if child == columns:
+			continue
+		child.reparent(roster_pane if child == scroll or child == roster_title else actions_pane)
 	InterfaceStyle.bind_state(gate.state_changed, _sync)
 
 func _sync() -> void:
@@ -100,9 +119,19 @@ func _sync() -> void:
 	auto_button.set_pressed_no_signal(_gate.auto_summon)
 	pulse_button.disabled = not _gate.is_open() or _gate.pulse > 0.0
 
-## Reserve the fixed controls first; only the roster consumes remaining space.
+## Wide screens place selection beside actions; narrow screens stack them.
+func preferred_panel_width(available: float) -> float:
+	columns.vertical = available < 680.0
+	roster_pane.custom_minimum_size.x = 0 if columns.vertical else 320
+	actions_pane.custom_minimum_size.x = InterfaceStyle.CONTROL_WIDTH
+	return minf(available, InterfaceStyle.PANEL_WIDTH if columns.vertical else 680.0)
+
 func fit_available_height(available: float) -> void:
 	if roster_scroll == null:
 		return
-	var fixed := get_combined_minimum_size().y - roster_scroll.custom_minimum_size.y
-	roster_scroll.custom_minimum_size.y = clampf(available - fixed, 40.0, 300.0)
+	var title_height := roster_pane.get_combined_minimum_size().y - roster_scroll.custom_minimum_size.y
+	var fixed := title_height
+	if columns.vertical:
+		fixed += actions_pane.get_combined_minimum_size().y + columns.get_theme_constant("separation")
+	roster_scroll.custom_minimum_size.y = maxf(40, available - fixed)
+

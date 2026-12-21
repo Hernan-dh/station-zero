@@ -89,6 +89,9 @@ func set_selection(target: Node3D) -> void:
 	selected_object = target
 	selection_panel.visible = target != null
 	selection_panel.offset_top = InterfaceStyle.SELECTION_TOP
+	_info.custom_minimum_size.x = InterfaceStyle.CONTROL_WIDTH
+	selection_panel.offset_right = InterfaceStyle.SELECTION_RIGHT
+	selection_panel.size.x = InterfaceStyle.PANEL_WIDTH
 	for object in _object_controls:
 		var entry: Dictionary = _object_controls[object]
 		entry.control.visible = object == target
@@ -141,7 +144,13 @@ func _fit_selected_panel() -> void:
 	var controls: Control = _object_controls[selected_object].control
 	if not controls.has_method("fit_available_height"):
 		return
-	var height := get_viewport().get_visible_rect().size.y
+	var viewport_size := get_viewport().get_visible_rect().size
+	if controls.has_method("preferred_panel_width"):
+		var width: float = controls.preferred_panel_width(viewport_size.x - InterfaceStyle.SELECTION_LEFT - 20.0)
+		_info.custom_minimum_size.x = width - InterfaceStyle.PANEL_PADDING * 2
+		selection_panel.offset_right = InterfaceStyle.SELECTION_LEFT + width
+		selection_panel.size.x = width
+	var height := viewport_size.y
 	# Preserve the footer clearance and the selection heading/panel padding.
 	var heading := _info.get_combined_minimum_size().y - controls.get_combined_minimum_size().y + InterfaceStyle.SELECTION_CONTENT_MARGIN * 2
 	controls.fit_available_height(height + InterfaceStyle.SELECTION_BOTTOM - 20.0 - heading)
