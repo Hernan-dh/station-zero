@@ -31,6 +31,9 @@ func _init() -> void:
 	requires_line_of_sight = true
 
 func _ready() -> void:
+	if portrait_mode:
+		_build_body()
+		return
 	_build_body()
 	_phase_effect = StatusScript.new()
 	_phase_effect.set("id", PHASE_ID)

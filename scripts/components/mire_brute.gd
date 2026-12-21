@@ -32,6 +32,8 @@ func _init() -> void:
 	requires_line_of_sight = true
 
 func _ready() -> void:
+	if portrait_mode:
+		return
 	$ToxicVapor.emitting = vapor_enabled
 	_configure_vapor_ability()
 	if _vapor_ability != null and not abilities.has(_vapor_ability):

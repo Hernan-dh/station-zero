@@ -33,6 +33,9 @@ func _init() -> void:
 	engagement_range = 10.0
 
 func _ready() -> void:
+	if portrait_mode:
+		_build_swarm()
+		return
 	_build_swarm()
 	_fragment_ability = AbilityScript.new()
 	_fragment_ability.set("id", FRAGMENT_ABILITY)

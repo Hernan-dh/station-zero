@@ -46,6 +46,7 @@ const ATTACK_COOLDOWN := &"attack"
 		if is_node_ready():
 			_prepare_abilities()
 
+var portrait_mode := false
 var has_rally_point := false
 var rally_point := Vector3.ZERO
 @export var defend_radius := 18.0
@@ -65,6 +66,8 @@ var _death_timer := 0.0
 var _last_damage_source: Node
 
 func _ready() -> void:
+	if portrait_mode:
+		return
 	_ensure_health()
 	_register()
 	_setup_animation()

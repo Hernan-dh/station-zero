@@ -69,6 +69,8 @@ func _init() -> void:
 	requires_line_of_sight = true
 
 func _ready() -> void:
+	if portrait_mode:
+		return
 	_rng.randomize()
 	_setup_lightning()
 	_configure_chain_ability()

@@ -32,7 +32,8 @@ func _material(color: Color) -> StandardMaterial3D:
 	return material
 
 func _ready() -> void:
-	add_to_group("gloam_skaters")
+	if not portrait_mode:
+		add_to_group("gloam_skaters")
 	var violet := _material(Color(0.34, 0.04, 0.7))
 	var cyan := _material(Color(0.1, 0.85, 0.85))
 	var body := MeshInstance3D.new()

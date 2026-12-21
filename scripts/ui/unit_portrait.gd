@@ -28,9 +28,18 @@ func _build() -> void:
 	add_child(viewport)
 	var scene: PackedScene = blueprint.scene
 	var unit: Node3D = scene.instantiate() if scene != null else preload("res://scripts/components/reinforcement.gd").new()
+	unit.portrait_mode = true
+	unit.process_mode = Node.PROCESS_MODE_DISABLED
+	_prepare_generator(unit, true)
 	viewport.add_child(unit)
 	unit.prepare_portrait()
-	_strip_gameplay(unit)
+	var model := Node3D.new()
+	model.name = "PortraitModel"
+	viewport.add_child(model)
+	_copy_meshes(unit, model)
+	viewport.remove_child(unit)
+	unit.free()
+	unit = model
 	model_bounds = preload("res://scripts/geometry_utils.gd").node_aabb(unit)
 	var center := model_bounds.get_center()
 	var camera := Camera3D.new()
@@ -62,18 +71,29 @@ func _build() -> void:
 	environment.environment.ambient_light_energy = 0.6
 	viewport.add_child(environment)
 
-func _strip_gameplay(node: Node) -> void:
+## Strip child gameplay scripts and groups BEFORE any _enter_tree/_ready runs.
+func _prepare_generator(node: Node, root := false) -> void:
+	for group in node.get_groups():
+		node.remove_from_group(group)
 	for child in node.get_children():
-		if child.get_meta(&"selection_ignore", false) or child is Light3D or child is CPUParticles3D or child is GPUParticles3D:
+		if child is CollisionObject3D or child is AnimationPlayer or child is AnimationTree:
 			node.remove_child(child)
 			child.free()
 		else:
-			_strip_gameplay(child)
-	for group in node.get_groups():
-		node.remove_from_group(group)
-	if node is CollisionObject3D:
-		node.collision_layer = 0
-		node.collision_mask = 0
-	node.set_process(false)
-	node.set_physics_process(false)
-	node.set_script(null)
+			_prepare_generator(child)
+	if not root:
+		node.set_script(null)
+
+func _copy_meshes(source: Node3D, destination: Node3D) -> void:
+	for node in source.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null or not mesh.is_visible_in_tree() or mesh.get_meta(&"selection_ignore", false):
+			continue
+		var copy := MeshInstance3D.new()
+		copy.mesh = mesh.mesh
+		copy.material_override = mesh.material_override
+		for surface in mesh.mesh.get_surface_count():
+			copy.set_surface_override_material(surface, mesh.get_surface_override_material(surface))
+		copy.transform = mesh.global_transform
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		destination.add_child(copy)

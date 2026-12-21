@@ -5,6 +5,10 @@ func check():
 	root.add_child(gate)
 	gate.set_process(false)
 	var before := get_nodes_in_group("combat_units").size()
+	var registrations: Array[Node] = []
+	node_added.connect(func(node: Node):
+		for group in ["combat_units", "enemies", "allies", "enemy_navigators", "gloam_skaters"]:
+			if node.is_in_group(group): registrations.append(node))
 	var panel = load("res://scripts/ui/portal_gate_controls.gd").new()
 	panel.bind(gate)
 	root.add_child(panel)
@@ -20,6 +24,13 @@ func check():
 		assert(node.model_bounds.size.length() > 0.1)
 		portraits += 1
 	assert(portraits == gate.SUMMON_UNITS.size())
+	assert(registrations.is_empty())
+	for viewport in panel.find_children("*", "SubViewport", true, false):
+		var model = viewport.get_node("PortraitModel")
+		assert(model.get_script() == null)
+		for part in model.get_children():
+			assert(part is MeshInstance3D and part.get_script() == null)
+			assert(not part.is_processing() and not part.is_physics_processing())
 	gate.select_unit("lacquer_asp")
 	assert(panel._unit_buttons.lacquer_asp.button_pressed)
 	assert(panel.summon_terms.text.contains("120 MATERIALS"))

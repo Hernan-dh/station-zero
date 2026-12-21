@@ -33,6 +33,9 @@ func _init() -> void:
 	requires_line_of_sight = true
 
 func _ready() -> void:
+	if portrait_mode:
+		_build_visual()
+		return
 	_rng.randomize()
 	travel_speed = move_speed
 	if home_position == Vector3.ZERO:

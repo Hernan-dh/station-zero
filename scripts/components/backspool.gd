@@ -22,6 +22,9 @@ func _init() -> void:
 	requires_line_of_sight = true
 
 func _ready() -> void:
+	if portrait_mode:
+		_build_model()
+		return
 	_build_model()
 	_ability = Ability.new()
 	_ability.id = RECALL

@@ -57,12 +57,13 @@ func _ready() -> void:
 		_segments.append(segment)
 		var plate := _part(segment, Vector3(0.8, 0.2, 0.8), Vector3(0, 0.45, 0), _amber)
 		plate.set_meta(&"selection_ignore", true)
-		var shape := CollisionShape3D.new()
-		var sphere := SphereShape3D.new()
-		sphere.radius = width * 0.5
-		shape.shape = sphere
-		$SelectionBody.add_child(shape)
-		_shapes.append(shape)
+		if not portrait_mode:
+			var shape := CollisionShape3D.new()
+			var sphere := SphereShape3D.new()
+			sphere.radius = width * 0.5
+			shape.shape = sphere
+			$SelectionBody.add_child(shape)
+			_shapes.append(shape)
 	super._ready()
 
 func take_damage(amount: float, source: Node = null) -> float:
@@ -116,7 +117,8 @@ func _update_body() -> void:
 		_segments[i].global_position = point
 		if tangent.length_squared() > 0.01:
 			_segments[i].rotation.y = atan2(tangent.x, tangent.z)
-		_shapes[i].global_position = point
+		if i < _shapes.size():
+			_shapes[i].global_position = point
 
 func prepare_portrait() -> void:
 	_update_body()

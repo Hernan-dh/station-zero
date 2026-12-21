@@ -22,6 +22,9 @@ func _init() -> void:
 	requires_line_of_sight = true
 
 func _ready() -> void:
+	if portrait_mode:
+		_build_body()
+		return
 	_build_body()
 	attacked.connect(_on_attacked)
 	super._ready()
