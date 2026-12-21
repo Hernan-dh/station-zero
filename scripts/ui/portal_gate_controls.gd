@@ -2,6 +2,7 @@ extends VBoxContainer
 
 const PortalGate = preload("res://scripts/components/portal_gate.gd")
 const InterfaceStyle = preload("res://scripts/interface_style.gd")
+var unit_selector: OptionButton
 var _gate: PortalGate
 var _status: Label
 var _aperture_label: Label
@@ -19,6 +20,12 @@ func bind(gate: PortalGate) -> void:
 	_aperture_label = InterfaceStyle.label(self, "", InterfaceStyle.FONT_VALUE, InterfaceStyle.IVORY, Vector2.ZERO)
 	_aperture_bar = InterfaceStyle.progress(self, InterfaceStyle.BAR_HEIGHT_SMALL, InterfaceStyle.PORTAL_FILL)
 	_summon_label = InterfaceStyle.label(self, "", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
+	InterfaceStyle.label(self, "SUMMON UNIT", InterfaceStyle.FONT_CAPTION, InterfaceStyle.MUTED, Vector2.ZERO)
+	unit_selector = OptionButton.new()
+	for blueprint in PortalGate.SUMMON_UNITS:
+		unit_selector.add_item(blueprint.name)
+	add_child(unit_selector)
+	unit_selector.item_selected.connect(func(index: int): gate.select_unit(PortalGate.SUMMON_UNITS[index].id))
 	power_button = InterfaceStyle.button(self, "", true)
 	power_button.toggled.connect(gate.set_open)
 	summon_button = InterfaceStyle.button(self, "SUMMON REINFORCEMENTS")
@@ -35,6 +42,12 @@ func bind(gate: PortalGate) -> void:
 
 func _sync() -> void:
 	_status.text = _gate.status_text()
+	for index in PortalGate.SUMMON_UNITS.size():
+		if PortalGate.SUMMON_UNITS[index].id == _gate.selected_unit:
+			unit_selector.select(index)
+	summon_button.text = "SUMMON " + str(_gate.selected_blueprint().name).to_upper()
+	var plan := _gate.summon_plan()
+	summon_button.tooltip_text = "Summon %d allies for %d materials." % [plan.count, roundi(plan.cost)]
 	_aperture_label.text = "APERTURE   %03d%%" % roundi(_gate.aperture * 100.0)
 	_aperture_bar.value = _gate.aperture * 100.0
 	_summon_label.text = "SQUAD %d / %d   /   NEXT CALL %s" % [

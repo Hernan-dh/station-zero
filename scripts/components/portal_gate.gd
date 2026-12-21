@@ -13,6 +13,22 @@ const ComponentSetup = preload("res://scripts/component_setup.gd")
 const ReinforcementScript = preload("res://scripts/components/reinforcement.gd")
 const PORTAL_CRYSTAL = preload("res://resources/materials/portal_crystal.tres")
 const PORTAL_CORE = preload("res://resources/materials/portal_core.tres")
+const SUMMON_UNITS := [
+	{"id": "construct", "name": "Aether Construct", "scene": null},
+	{"id": "mire_brute", "name": "Mire Brute", "scene": preload("res://scenes/mire_brute.tscn")},
+	{"id": "storm_mantis", "name": "Storm Mantis", "scene": preload("res://scenes/storm_mantis.tscn")},
+	{"id": "sunlance_sentinel", "name": "Sunlance Sentinel", "scene": preload("res://scenes/sunlance_sentinel.tscn")},
+	{"id": "shard_swarm", "name": "Shard Swarm", "scene": preload("res://scenes/shard_swarm.tscn")},
+	{"id": "phantom_reaver", "name": "Phantom Reaver", "scene": preload("res://scenes/phantom_reaver.tscn")},
+	{"id": "spore_cannoneer", "name": "Spore Cannoneer", "scene": preload("res://scenes/spore_cannoneer.tscn")},
+	{"id": "gloam_skater", "name": "Gloam Skater", "scene": preload("res://scenes/gloam_skater.tscn")},
+	{"id": "backspool", "name": "Backspool", "scene": preload("res://scenes/backspool.tscn")},
+	{"id": "votive_twins", "name": "Votive Twins", "scene": preload("res://scenes/votive_twin.tscn")},
+	{"id": "lacquer_asp", "name": "Lacquer Asp", "scene": preload("res://scenes/lacquer_asp.tscn")},
+]
+
+@export var selected_unit := "construct"
+
 const ECONOMY_GROUP := &"economy"
 const DIRECTOR_GROUP := &"wave_director"
 
@@ -108,10 +124,36 @@ func _summon_plan() -> Dictionary:
 	_prune_allies()
 	var room := maxi(0, max_active_allies - _allies.size())
 	var count := clampi(squad_size, 0, room)
+	if selected_unit == "votive_twins":
+		count -= count % 2
 	if count <= 0:
 		return {"count": 0, "cost": 0.0}
 	var cost := summon_cost * float(count) / float(maxi(1, squad_size))
-	return {"count": count, "cost": cost}
+	var positions: Array[Vector3] = []
+	var navigation := get_tree().get_first_node_in_group("battlefield_navigation") if is_inside_tree() else null
+	if selected_unit != "construct" and navigation != null:
+		if not navigation.is_initialized():
+			return {"count": 0, "cost": 0.0}
+		for index in count:
+			var found := false
+			for attempt in 96:
+				var angle := TAU * float(attempt % 24) / 24.0
+				var point := global_position + Vector3(cos(angle), 0, sin(angle)) * (4.0 + float(attempt / 24) * 2.0)
+				if not navigation.is_walkable_at(point):
+					continue
+				var crowded := false
+				for previous in positions:
+					if previous.distance_to(point) < 2.0:
+						crowded = true
+				if crowded:
+					continue
+				point.y = navigation.height_at(point)
+				positions.append(point)
+				found = true
+				break
+			if not found:
+				return {"count": 0, "cost": 0.0}
+	return {"count": count, "cost": cost, "positions": positions}
 
 func effective_summon_cooldown() -> float:
 	if not is_inside_tree():
@@ -137,8 +179,12 @@ func summon_reinforcements() -> int:
 	var economy := _economy()
 	if economy != null and not bool(economy.call("spend", float(plan.cost))):
 		return 0
+	var first := _allies.size()
 	for index in count:
-		_spawn_reinforcement(index)
+		_spawn_reinforcement(index, plan.positions[index] if not plan.positions.is_empty() else null)
+	if selected_unit == "votive_twins":
+		for index in range(first, _allies.size(), 2):
+			_allies[index].pair_with(_allies[index + 1])
 	_summon_timer = summon_cooldown
 	pulse = 1.0
 	_sync_visuals()
@@ -146,16 +192,28 @@ func summon_reinforcements() -> int:
 	_publish_state(true)
 	return count
 
-func _spawn_reinforcement(index: int) -> void:
-	var ally := ReinforcementScript.new() as Node3D
+func _spawn_reinforcement(index: int, spawn_position: Variant = null) -> void:
+	var blueprint := selected_blueprint()
+	var scene: PackedScene = blueprint.scene
+	var ally := scene.instantiate() as Node3D if scene != null else ReinforcementScript.new() as Node3D
+	ally.remove_from_group("enemies")
+	ally.remove_from_group("enemy_models")
+	ally.set("faction", &"ally")
+	if scene != null:
+		ally.set("engagement_range", 140.0)
 	ally.name = "%sReinforcement%02d" % [name, _allies.size() + 1]
 	var offset := Vector3(
 		cos(float(index) * TAU / float(maxi(1, squad_size))) * 1.1,
 		0.9,
 		1.4)
 	get_parent().add_child(ally)
-	ally.global_position = to_global(offset)
-	ally.set("home_position", ally.global_position)
+	ally.global_position = to_global(offset) if spawn_position == null else spawn_position
+	if scene == null:
+		ally.set("home_position", ally.global_position)
+	else:
+		var navigation := get_tree().get_first_node_in_group("battlefield_navigation")
+		if navigation != null and navigation.is_initialized():
+			ally.global_position.y = navigation.height_at(ally.global_position)
 	_allies.append(ally)
 	ally.tree_exiting.connect(_on_ally_exiting.bind(ally), CONNECT_ONE_SHOT)
 
@@ -165,7 +223,7 @@ func _on_ally_exiting(ally: Node3D) -> void:
 func _prune_allies() -> void:
 	for index in range(_allies.size() - 1, -1, -1):
 		var ally := _allies[index]
-		if ally == null or not is_instance_valid(ally) or ally.is_queued_for_deletion() or not ally.is_inside_tree():
+		if ally == null or not is_instance_valid(ally) or ally.is_queued_for_deletion() or not ally.is_inside_tree() or (ally.has_method("is_alive") and not ally.is_alive()):
 			_allies.remove_at(index)
 
 func _economy() -> Node:
@@ -207,6 +265,7 @@ func _process(delta: float) -> void:
 func _publish_state(force := false) -> void:
 	var snapshot := {
 		"status": status_text(),
+		"unit": selected_unit,
 		"aperture": roundi(aperture * 100.0),
 		"requested_open": requested_open,
 		"open": is_open(),
@@ -234,3 +293,16 @@ func _sync_visuals() -> void:
 	_core.albedo_color = ComponentStyle.PORTAL_CORE_COLOR * (ComponentStyle.PORTAL_CORE_MIN + ComponentStyle.PORTAL_CORE_RANGE * aperture)
 	_core.emission_enabled = aperture > 0.0
 
+
+func selected_blueprint() -> Dictionary:
+	for blueprint in SUMMON_UNITS:
+		if blueprint.id == selected_unit:
+			return blueprint
+	return SUMMON_UNITS[0]
+
+func select_unit(id: String) -> void:
+	for blueprint in SUMMON_UNITS:
+		if blueprint.id == id:
+			selected_unit = id
+			_publish_state(true)
+			return

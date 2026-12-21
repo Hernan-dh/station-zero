@@ -202,6 +202,11 @@ func _request_route() -> void:
 		return
 
 	_focus_target = null
+	if TargetQuery.Faction.are_friendly(TargetQuery.faction_of(_actor), TargetQuery.Faction.ALLY):
+		_objective_target = null
+		_path.clear()
+		_set_state(State.IDLE)
+		return
 	var route: Dictionary = _navigation.request_route(_actor.global_position, flying)
 	_objective_target = route.get("attack_target") as Node3D
 	_path = route.get("path", PackedVector3Array())
