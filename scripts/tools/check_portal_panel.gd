@@ -6,12 +6,20 @@ func check():
 	gate.set_process(false)
 	var before := get_nodes_in_group("combat_units").size()
 	var panel = load("res://scripts/ui/portal_gate_controls.gd").new()
-	root.add_child(panel)
 	panel.bind(gate)
+	root.add_child(panel)
+	await process_frame
+	await process_frame
 	assert(panel._unit_buttons.size() == gate.SUMMON_UNITS.size())
 	assert(get_nodes_in_group("combat_units").size() == before)
 	for entry in gate.SUMMON_UNITS:
 		assert(entry.health > 0 and entry.damage > 0 and not entry.ability.is_empty())
+	var portraits := 0
+	for node in panel.find_children("*", "SubViewportContainer", true, false):
+		assert(node._built)
+		assert(node.model_bounds.size.length() > 0.1)
+		portraits += 1
+	assert(portraits == gate.SUMMON_UNITS.size())
 	gate.select_unit("lacquer_asp")
 	assert(panel._unit_buttons.lacquer_asp.button_pressed)
 	print("PASS: discovered roster, model portraits without combat registration, stats and card selection")

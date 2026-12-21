@@ -664,3 +664,7 @@ func _on_animation_state_changed(state: StringName) -> void:
 func _on_death_animation_finished() -> void:
 	if _defeated:
 		_finish_death()
+
+## Called only after _ready has built procedural geometry in a preview world.
+func prepare_portrait() -> void:
+	pass

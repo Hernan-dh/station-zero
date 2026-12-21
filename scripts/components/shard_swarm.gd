@@ -211,3 +211,6 @@ func _process(delta: float) -> void:
 
 func _on_attacked(_target: Node3D, _amount: float) -> void:
 	_flash = 1.0
+
+func prepare_portrait() -> void:
+	_process(0.0)

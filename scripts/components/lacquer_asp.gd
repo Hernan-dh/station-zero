@@ -117,3 +117,6 @@ func _update_body() -> void:
 		if tangent.length_squared() > 0.01:
 			_segments[i].rotation.y = atan2(tangent.x, tangent.z)
 		_shapes[i].global_position = point
+
+func prepare_portrait() -> void:
+	_update_body()
